@@ -34,6 +34,8 @@ On macOS and Windows: the client builds, its unit tests pass and it starts.
 
 - 2026-12-22, Ubuntu 24.04 in WSL2: the recording module of Claude Code
   2.1.355, loaded on its own, records the test tone through this scheme.
+- 2026-12-22, a real Windows PC with a USB microphone: the test build starts,
+  lists the microphone and explains a wrong address. No sound was sent.
 
 ## Not checked yet
 
@@ -41,7 +43,8 @@ On macOS and Windows: the client builds, its unit tests pass and it starts.
 - `/voice` itself: whether speech is recognized and whether the beginning of a
   phrase is kept.
 - A real network failure, sleep and wake.
-- Anything at all with Windows as the client.
+- Sending sound from Windows.
+- Starting the client on Apple Silicon (built and signed, but not run).
 
 ## Next
 

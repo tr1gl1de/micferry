@@ -123,3 +123,25 @@ jobs:
       - run: cargo test --workspace --locked -- --nocapture
         env:
           MICFERRY_REQUIRE_E2E: 1
+      - name: Install a package with the real sudo and a password
+        run: |
+          sudo useradd --create-home tester
+          echo "tester:sesame & co" | sudo chpasswd
+          sudo usermod -aG sudo tester
+          mkdir "$RUNNER_TEMP/bin"
+          # Instead of a login: runs the script as that user.
+          cat > "$RUNNER_TEMP/bin/ssh" <<'END'
+          #!/bin/sh
+          for script; do :; done
+          cd / && exec sudo -u tester -H sh -c "$script"
+          END
+          chmod +x "$RUNNER_TEMP/bin/ssh"
+          install() {
+            echo "$1" | PATH="$RUNNER_TEMP/bin:$PATH" target/debug/micferry --host box --install hello 2>&1
+          }
+          ! install "wrong" > wrong.txt
+          cat wrong.txt
+          grep -q "password is wrong" wrong.txt
+          ! command -v hello
+          install "sesame & co"
+          hello

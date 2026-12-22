@@ -43,6 +43,8 @@ impl Server {
             fs::create_dir_all(root.join(dir)).unwrap();
         }
         let s = Self { root };
+        // Made here, so that the log of a server with root can be read.
+        fs::write(s.at("sshd.log"), "").unwrap();
         run(
             "ssh-keygen",
             &["-q", "-t", "ed25519", "-N", "", "-f", &s.at("host")],
@@ -65,7 +67,7 @@ impl Server {
             s.at("sshd_config"),
             format!(
                 "HostKey \"{}\"\nAuthorizedKeysFile \"{}\"\nStrictModes no\nUsePAM no\n\
-                 PidFile none\nPasswordAuthentication no\nSetEnv \"HOME={}\" \"PATH={}:{path}\"\n",
+                 PidFile none\nLogLevel DEBUG1\nPasswordAuthentication no\nSetEnv \"HOME={}\" \"PATH={}:{path}\"\n",
                 s.at("host"),
                 s.authorized().display(),
                 s.at("home"),
@@ -125,7 +127,7 @@ impl Server {
         println!("{}", String::from_utf8_lossy(&output.stdout));
         println!("{}", String::from_utf8_lossy(&output.stderr));
         // Shown only if the test fails.
-        let log = fs::read(self.at("sshd.log")).unwrap_or_default();
+        let log = fs::read(self.at("sshd.log")).unwrap();
         println!("sshd: {}", String::from_utf8_lossy(&log));
         output
     }

@@ -102,6 +102,33 @@ jobs:
         env:
           MICFERRY_REQUIRE_E2E: 1
       - run: cargo build --release --locked -p micferry-cli
+      - name: Log in from Windows with its own ssh
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # The server is sshd from Git for Windows, only for this check.
+          windows=/c/Windows/System32/OpenSSH
+          mkdir -p ~/.ssh server
+          "$windows/ssh-keygen.exe" -q -t ed25519 -N "right one" -f "$USERPROFILE\\.ssh\\user"
+          cat ~/.ssh/user.pub >> ~/.ssh/authorized_keys
+          /usr/bin/ssh-keygen -q -t ed25519 -N "" -f server/host
+          printf '%s\n' "Port 2222" "ListenAddress 127.0.0.1" "HostKey $PWD/server/host" \
+            "StrictModes no" "PidFile none" "PasswordAuthentication no" > server/config
+          /usr/bin/sshd -D -e -f "$PWD/server/config" 2> server/log &
+          trap 'cat server/log; kill %1' EXIT
+          printf 'Host box\n  HostName 127.0.0.1\n  Port 2222\n  IdentityFile ~/.ssh/user\n  IdentitiesOnly yes\n' > ~/.ssh/config
+          sleep 2
+          export PATH="$windows:$PATH"
+          box() { target/release/micferry.exe --host box --key "$RUNNER_TEMP\\own key" "$@" 2>&1; }
+
+          printf '%s\n' yes wrong "right one" | box --login | tee login.txt
+          grep "fingerprint SHA256:" login.txt
+          grep "Wrong, once more" login.txt
+          grep "Logged in" login.txt
+          grep micferry ~/.ssh/authorized_keys
+          # Without the user's key only Micferry's own one can work.
+          rm ~/.ssh/user
+          box --remove
 
   agent:
     name: Whole chain (${{ matrix.os }})
@@ -125,25 +152,26 @@ jobs:
       - run: cargo test --workspace --locked -- --nocapture
         env:
           MICFERRY_REQUIRE_E2E: 1
-      - name: Install a package with the real sudo and a password
+      - name: Log in and install a package with a real password
         run: |
-          sudo useradd --create-home tester
+          sudo useradd --create-home --shell /bin/bash tester
           echo "tester:sesame & co" | sudo chpasswd
           sudo usermod -aG sudo tester
-          mkdir "$RUNNER_TEMP/bin"
-          # Instead of a login: runs the script as that user.
-          cat > "$RUNNER_TEMP/bin/ssh" <<'END'
-          #!/bin/sh
-          for script; do :; done
-          cd / && exec sudo -u tester -H sh -c "$script"
-          END
-          chmod +x "$RUNNER_TEMP/bin/ssh"
-          install() {
-            echo "$1" | PATH="$RUNNER_TEMP/bin:$PATH" target/debug/micferry --host box --install hello 2>&1
-          }
-          ! install "wrong" > wrong.txt
-          cat wrong.txt
-          grep -q "password is wrong" wrong.txt
-          ! command -v hello
-          install "sesame & co"
+          echo "PasswordAuthentication yes" | sudo tee /etc/ssh/sshd_config.d/00-test.conf
+          sudo systemctl restart ssh
+          mkdir -p -m 700 ~/.ssh
+          printf 'Host box\n  HostName localhost\n  User tester\n' >> ~/.ssh/config
+          chmod 600 ~/.ssh/config
+          box() { target/debug/micferry --host box --key "$RUNNER_TEMP/own key" "$@" 2>&1; }
+
+          printf '%s\n' yes wrong "sesame & co" | box --login | tee login.txt
+          grep "Password on the server" login.txt
+          grep "Wrong, once more" login.txt
+          grep "Logged in" login.txt
+
+          # From here on Micferry's own key is used.
+          if echo wrong | box --install hello > wrong.txt; then exit 1; fi
+          grep "password is wrong" wrong.txt
+          if command -v hello; then exit 1; fi
+          echo "sesame & co" | box --install hello
           hello

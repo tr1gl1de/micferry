@@ -1,0 +1,10 @@
+# The Linux agent is a static binary that runs on any distribution, and the
+# Windows client does not need the Visual C++ runtime.
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

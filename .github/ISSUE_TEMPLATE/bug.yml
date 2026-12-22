@@ -1,0 +1,43 @@
+name: Something does not work
+description: Описать можно и по-русски
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove addresses, user names and keys from everything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where is your microphone?
+      options: [macOS (Apple Silicon), macOS (Intel), Windows 11, Windows 10]
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Where does Claude Code run?
+      options: [WSL on the same computer, WSL on another computer, Linux server]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Micferry version
+      placeholder: micferry --version
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What Micferry printed
+      render: text

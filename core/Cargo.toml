@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-sha2 = "0.10"
+sha2 = "0.11"
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 cpal = "0.18"

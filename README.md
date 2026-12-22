@@ -36,11 +36,24 @@ Micferry is an independent project. It is not made or endorsed by Anthropic.
 
 ## First start
 
-1. Download the `micferry-cli-…` file for your system from the latest
-   successful run on the
-   [Build page](https://github.com/tr1gl1de/micferry/actions/workflows/build.yml).
-   You have to be signed in to GitHub.
-2. Run it with the same name that you use for `ssh`:
+1. Download the program.
+
+   **Mac**, in Terminal:
+
+   ```sh
+   curl -fL https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/micferry-macos.tar.gz | tar xz
+   ```
+
+   **Windows**, in PowerShell:
+
+   ```powershell
+   curl.exe -fLO https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/micferry-windows.zip
+   Expand-Archive micferry-windows.zip .
+   ```
+
+   All versions are on the [releases page](https://github.com/tr1gl1de/micferry/releases).
+2. Run it with the same name that you use for `ssh`
+   (on Windows type `.\micferry.exe` instead of `./micferry`):
 
    ```sh
    ./micferry --host my-server

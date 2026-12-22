@@ -40,3 +40,8 @@ Short notes on choices that are not obvious from the code. Newest last.
     Claude Code listened, but not what it recognized.
 16. **Wizard screens are data, not components.** The same descriptions serve
     the mock-up, the tests and later the real wizard.
+17. **The console prototype is released as 0.1.0-beta.1.** Files in Actions
+    need a GitHub login and disappear after seven days. A tag prepares a draft
+    with checksums and an attestation; it is published after a look at it.
+18. **The Mac file is a `tar.gz` fetched with `curl`.** It keeps the right to
+    run, and macOS does not quarantine it as it does browser downloads.

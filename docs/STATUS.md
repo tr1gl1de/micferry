@@ -6,7 +6,7 @@
 | :-- | :-- |
 | 0. Repository and prototype | built, waits for the live check |
 | 1. Prototype on Windows | not started |
-| 2. Tray application, first beta | not started |
+| 2. Tray application, first beta | not started; `release.yml` is ready and has made a console test version, 0.1.0-beta.1 |
 | 3. Wizard mock-up | built ahead of its turn, waits for approval of the look |
 | 4. Wizard | not started |
 | 5. Pairing codes and diagnostics | not started |
@@ -49,7 +49,6 @@ English and Kazakh, and nothing is cut off in a real browser.
 - A real network failure, sleep and wake.
 - Sending sound from Windows.
 - Starting the client on Apple Silicon (built and signed, but not run).
-
 - The Kazakh texts have not been read by a native speaker.
 - The mock-up with a screen reader.
 

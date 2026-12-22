@@ -36,10 +36,24 @@ Micferry — независимый проект. Компания Anthropic е�
 
 ## Первый запуск
 
-1. Скачайте файл `micferry-cli-…` для своей системы из последней успешной
-   сборки на [странице Build](https://github.com/tr1gl1de/micferry/actions/workflows/build.yml).
-   Для этого нужно войти в GitHub.
-2. Запустите его с тем же именем, что и `ssh`:
+1. Скачайте программу.
+
+   **Mac**, в Терминале:
+
+   ```sh
+   curl -fL https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/micferry-macos.tar.gz | tar xz
+   ```
+
+   **Windows**, в PowerShell:
+
+   ```powershell
+   curl.exe -fLO https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/micferry-windows.zip
+   Expand-Archive micferry-windows.zip .
+   ```
+
+   Все версии лежат на [странице релизов](https://github.com/tr1gl1de/micferry/releases).
+2. Запустите её с тем же именем, что и `ssh`
+   (в Windows вместо `./micferry` пишите `.\micferry.exe`):
 
    ```sh
    ./micferry --host my-server

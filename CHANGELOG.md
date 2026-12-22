@@ -5,6 +5,10 @@ versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-12-22
+
+The console prototype, for testing. There is no application window yet.
+
 ### Added
 
 - Console prototype for macOS and Windows: `micferry --host <ssh alias>`.

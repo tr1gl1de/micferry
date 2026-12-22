@@ -13,6 +13,12 @@ on:
         description: macOS runner. Take the Intel one when Apple Silicon runners are busy
         type: choice
         options: [macos-26, macos-26-intel]
+  # release.yml builds its files here too.
+  workflow_call:
+    inputs:
+      macos:
+        type: string
+        default: macos-26
 
 permissions:
   contents: read
@@ -35,6 +41,7 @@ jobs:
     # Pull requests, including those from forks, never get here.
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.ref_type == 'tag' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
@@ -139,6 +146,10 @@ jobs:
       - run: rustup target add $TARGETS
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            # No need for the Visual C++ runtime on the user's computer.
+            export RUSTFLAGS="-C target-feature=+crt-static"
+          fi
           for target in $TARGETS; do
             cargo build --release --locked -p micferry-cli --target "$target"
           done

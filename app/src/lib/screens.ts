@@ -1277,34 +1277,22 @@ export interface Flow {
 
 export const flows = {
   mac: {
-    name: [
-      'Mac → Claude на другом компьютере',
-      'Mac → Claude on another computer',
-      'Mac → басқа компьютердегі Claude',
-    ],
+    name: ['Mac → мой ПК, сервер', 'Mac → my PC, server', 'Mac → ДК, сервер'],
     system: 'mac',
     stages: ['connect', 'server', 'test'],
   },
   here: {
-    name: ['Windows: говорю здесь', 'Windows: I speak here', 'Windows: осында сөйлеймін'],
+    name: ['Windows: говорю здесь', 'Windows: I speak here', 'Windows: осында'],
     system: 'windows',
     stages: ['where', 'prepare', 'test'],
   },
   other: {
-    name: [
-      'Windows: говорю на другом',
-      'Windows: I speak elsewhere',
-      'Windows: басқа жерде сөйлеймін',
-    ],
+    name: ['Windows: не здесь', 'Windows: elsewhere', 'Windows: басқа жерде'],
     system: 'windows',
     stages: ['where', 'prepare', 'pair'],
   },
   away: {
-    name: [
-      'Windows → Claude на сервере',
-      'Windows → Claude on a server',
-      'Windows → сервердегі Claude',
-    ],
+    name: ['Windows → сервер', 'Windows → server', 'Windows → сервер'],
     system: 'windows',
     stages: ['connect', 'server', 'test'],
   },

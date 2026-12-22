@@ -61,6 +61,13 @@ if (shots) {
     await page.locator('.window').screenshot({ path: `${shots}/${id}.png` });
   }
 }
+const phone = await browser.newPage({ viewport: { width: 375, height: 800 } });
+await phone.goto(pathToFileURL('dist/index.html').href);
+const width = await phone.evaluate(() => document.documentElement.scrollWidth);
+if (width > 375) {
+  problems++;
+  console.error(`on a phone the page is ${width}px wide`);
+}
 console.log(problems ? `${problems} problems` : 'Everything fits in three languages');
 await browser.close();
 process.exit(problems ? 1 : 0);

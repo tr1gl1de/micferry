@@ -220,7 +220,9 @@
   }
   .stage {
     display: grid;
-    place-items: center;
+    grid-template-columns: minmax(0, 560px);
+    justify-content: center;
+    align-content: center;
     padding: 32px 16px;
   }
   .gallery {

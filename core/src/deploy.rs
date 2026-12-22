@@ -38,7 +38,7 @@ impl Agents {
         Ok(Self::new(binaries))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn fake() -> Self {
         Self::new(vec![("x86_64", Vec::new()), ("aarch64", Vec::new())])
     }

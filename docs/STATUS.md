@@ -39,6 +39,10 @@ The first login with the real OpenSSH on Linux: a new server, a wrong and a
 right passphrase, a refusal; afterwards Micferry's own key works without
 questions. The installation of packages with the real `sudo` and a password.
 
+A login with the password of a user, a wrong one first, on Ubuntu 22.04, 24.04
+and 26.04. The same first login with a passphrase from the command line on
+macOS (Intel) and on Windows with its own ssh.
+
 The application for macOS (Intel runner) and Windows: installs from the DMG
 and the installer, starts, shows its window and talks to it. Its window fits
 in all states and languages in a browser with made-up data. Starting, stopping
@@ -67,8 +71,8 @@ and switching connections are covered by unit tests with a fake server.
 - A real network failure, sleep and wake.
 - Sending sound from Windows.
 - Starting anything on Apple Silicon (built and signed, but not run).
-- Login with a password (rather than a passphrase), and any login from the
-  application on macOS and Windows.
+- Any login from the window of the application on macOS and Windows: so far
+  only the command line has been checked there.
 - The tray menu and the permission questions of macOS.
 - The Kazakh texts have not been read by a native speaker.
 - The mock-up with a screen reader.

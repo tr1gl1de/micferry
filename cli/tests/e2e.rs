@@ -394,6 +394,31 @@ fn restores_a_killed_sound_server_at_the_same_address() {
 }
 
 #[test]
+fn leaves_nothing_behind_when_the_sound_server_is_in_trouble() {
+    let Some(server) = Server::new("exit") else {
+        return;
+    };
+    // It hangs, so stopping it takes a while.
+    let client = server.client(&["--tone", "440"]);
+    client.expect("Ready");
+    server.signal("micferry.pa", libc::SIGSTOP);
+    client.quit();
+    server.assert_nothing_runs();
+
+    // It has died, and the exit comes while a new one is being started.
+    for delay in [280, 310, 340, 370, 400] {
+        let client = server.client(&["--tone", "440"]);
+        client.expect("Ready");
+        server.signal("micferry.pa", libc::SIGKILL);
+        std::thread::sleep(Duration::from_millis(delay));
+        client.quit();
+        // Give a forgotten server the time to appear.
+        std::thread::sleep(Duration::from_millis(500));
+        server.assert_nothing_runs();
+    }
+}
+
+#[test]
 fn the_newest_device_wins() {
     let Some(server) = Server::new("two") else {
         return;

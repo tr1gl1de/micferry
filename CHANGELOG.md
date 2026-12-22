@@ -19,3 +19,7 @@ The console prototype, for testing. There is no application window yet.
 - `--list-mics`, `--mic`, `--test-mic`, `--tone` and `--remove`.
 - Logo, icons and [brand guide](docs/brand/BRAND.md).
 - Clickable mock-up of the setup wizard in Russian, English and Kazakh.
+
+### Fixed
+
+- The sound server could stay on the Linux side after exit.

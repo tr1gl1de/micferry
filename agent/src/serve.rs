@@ -36,14 +36,19 @@ pub fn serve(paths: &Paths) -> Result<()> {
     let id = claim_session(paths)?;
     let last_frame = Mutex::new(Instant::now());
     let player = Arc::new(Player::default());
+    // Held while the sound server is being started or stopped. The farewell
+    // never lets it go, so nobody can bring the server back after that.
+    let server = Mutex::new(());
 
     std::thread::scope(|s| {
-        s.spawn(|| watch_listeners(paths));
+        s.spawn(|| watch_listeners(paths, &id, &server));
         s.spawn(|| player.run(paths));
         s.spawn(|| {
             loop {
                 std::thread::sleep(Duration::from_millis(300));
                 if !is_active(paths, &id) {
+                    // During the farewell this waits until the process ends.
+                    let _changing = server.lock().unwrap();
                     emit(&Event::Replaced);
                     std::process::exit(0);
                 }
@@ -78,6 +83,7 @@ pub fn serve(paths: &Paths) -> Result<()> {
         };
         // Without a goodbye the network failed. The sound server stays for a
         // while, so that a running Claude Code does not notice.
+        let _changing = server.lock().unwrap();
         if said_bye && is_active(paths, &id) {
             let _ = fs::remove_file(paths.session());
             pulse::stop(paths);
@@ -119,7 +125,7 @@ fn is_active(paths: &Paths, id: &str) -> bool {
 }
 
 /// Tells the client when somebody starts or stops recording.
-fn watch_listeners(paths: &Paths) {
+fn watch_listeners(paths: &Paths, id: &str, server: &Mutex<()>) {
     let mut reported = false;
     loop {
         let (changed, changes) = mpsc::channel();
@@ -156,6 +162,11 @@ fn watch_listeners(paths: &Paths) {
         }
         // The sound server has gone: bring it back at the same address.
         std::thread::sleep(Duration::from_millis(300));
+        let _changing = server.lock().unwrap();
+        if !is_active(paths, id) {
+            // A newer session takes care of it; this process is about to end.
+            continue;
+        }
         if let Err(why) = pulse::ensure_running(paths) {
             emit(&Event::Failed(why));
             std::process::exit(0);

@@ -26,7 +26,8 @@ OpenSSH and PulseAudio and a synthetic tone:
 - the newest device wins, the other one is told about it;
 - an existing foreign `claude-voice` stays, and ours gets another name;
 - missing packages and an unknown server are explained;
-- no processes are left after exit, `--remove` deletes everything.
+- no processes are left after exit, even if the sound server hangs or dies at
+  that moment, `--remove` deletes everything.
 
 On macOS and Windows: the client builds, its unit tests pass and it starts.
 
@@ -40,6 +41,11 @@ English and Kazakh, and nothing is cut off in a real browser.
   2.1.355, loaded on its own, records the test tone through this scheme.
 - 2026-12-22, a real Windows PC with a USB microphone: the test build starts,
   lists the microphone and explains a wrong address. No sound was sent.
+
+## Known problems
+
+- When the Linux side is overloaded (load average about twice the number of
+  processor cores), pieces of 40-100 ms may drop out of the sound.
 
 ## Not checked yet
 

@@ -13,7 +13,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: build
+  # A run that has nothing to do, for example after a cancelled CI, gets a
+  # group of its own. Otherwise it would cancel a real build.
+  group: >-
+    build-${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push')) && 'main' || github.run_id }}
   cancel-in-progress: true
 
 env:

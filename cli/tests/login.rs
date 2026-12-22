@@ -20,10 +20,21 @@ fn run(program: &str, args: &[&str]) {
 impl Server {
     /// The user's key has the passphrase "right one", and the server is new.
     fn new(name: &str) -> Option<Self> {
+        let required = std::env::var_os("MICFERRY_REQUIRE_E2E").is_some();
         if !PathBuf::from("/usr/sbin/sshd").exists() {
-            let required = std::env::var_os("MICFERRY_REQUIRE_E2E").is_some();
             assert!(!required, "sshd is not installed");
             eprintln!("SKIPPED: sshd is not installed");
+            return None;
+        }
+        // On macOS sshd cannot open a session without root. Only CI may use
+        // sudo without asking.
+        let sudo = if cfg!(target_os = "macos") {
+            "sudo -n "
+        } else {
+            ""
+        };
+        if !sudo.is_empty() && !required {
+            eprintln!("SKIPPED: sshd needs root on this system");
             return None;
         }
         // A space in the path, as in "Application Support".
@@ -65,8 +76,9 @@ impl Server {
         fs::write(
             s.at("ssh_config"),
             format!(
-                "Host box\n  ProxyCommand /usr/sbin/sshd -i -f \"{}\"\n  IdentityFile \"{}\"\n  \
+                "Host box\n  ProxyCommand {sudo}/usr/sbin/sshd -i -E \"{}\" -f \"{}\"\n  IdentityFile \"{}\"\n  \
                  IdentitiesOnly yes\n  IdentityAgent none\n  UserKnownHostsFile \"{}\"\n",
+                s.at("sshd.log"),
                 s.at("sshd_config"),
                 s.at("user"),
                 s.at("known_hosts"),
@@ -112,6 +124,9 @@ impl Server {
         let output = child.wait_with_output().unwrap();
         println!("{}", String::from_utf8_lossy(&output.stdout));
         println!("{}", String::from_utf8_lossy(&output.stderr));
+        // Shown only if the test fails.
+        let log = fs::read(self.at("sshd.log")).unwrap_or_default();
+        println!("sshd: {}", String::from_utf8_lossy(&log));
         output
     }
 }

@@ -38,3 +38,5 @@ jobs:
         working-directory: app
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+        env:
+          MICFERRY_REQUIRE_E2E: 1

@@ -7,7 +7,7 @@
 | 0. Repository and prototype | built, waits for the live check |
 | 1. Prototype on Windows | not started |
 | 2. Tray application, first beta | not started |
-| 3. Wizard mock-up | not started |
+| 3. Wizard mock-up | built ahead of its turn, waits for approval of the look |
 | 4. Wizard | not started |
 | 5. Pairing codes and diagnostics | not started |
 | 6. Undo, autostart, translations | not started |
@@ -30,6 +30,10 @@ OpenSSH and PulseAudio and a synthetic tone:
 
 On macOS and Windows: the client builds, its unit tests pass and it starts.
 
+The wizard mock-up in `app` (made-up data, no real actions): every button
+leads somewhere, every path can be finished, all texts exist in Russian,
+English and Kazakh, and nothing is cut off in a real browser.
+
 ## Checked by hand
 
 - 2026-12-22, Ubuntu 24.04 in WSL2: the recording module of Claude Code
@@ -45,6 +49,9 @@ On macOS and Windows: the client builds, its unit tests pass and it starts.
 - A real network failure, sleep and wake.
 - Sending sound from Windows.
 - Starting the client on Apple Silicon (built and signed, but not run).
+
+- The Kazakh texts have not been read by a native speaker.
+- The mock-up with a screen reader.
 
 ## Next
 

@@ -17,7 +17,7 @@
 | `core` | Everything without an interface: protocol, SSH transport, microphone, resampling, reconnection |
 | `cli` | Console client, and the end-to-end tests |
 | `agent` | The program that the client installs on Linux |
-| `app` | The tray application (not started yet) |
+| `app` | The tray application. For now a clickable mock-up of the wizard: screens are data in `src/lib/screens.ts` |
 
 ## How Claude Code hears the sound
 

@@ -14,3 +14,4 @@ versions follow [SemVer](https://semver.org).
 - Reconnection after network failures and sleep.
 - `--list-mics`, `--mic`, `--test-mic`, `--tone` and `--remove`.
 - Logo, icons and [brand guide](docs/brand/BRAND.md).
+- Clickable mock-up of the setup wizard in Russian, English and Kazakh.

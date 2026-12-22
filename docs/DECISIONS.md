@@ -33,3 +33,10 @@ Short notes on choices that are not obvious from the code. Newest last.
 13. **A foreign `claude-voice` is never replaced.** Ours then becomes
     `claude-micferry`, and the client shows the right name. Refusing to install
     would leave the person without a next step.
+14. **The speech language is not a separate step.** It is taken from the system
+    and can be changed on the "Prepare" screen, which keeps the wizard within
+    three steps on every path.
+15. **The wizard asks whether the words appeared.** Micferry can see that
+    Claude Code listened, but not what it recognized.
+16. **Wizard screens are data, not components.** The same descriptions serve
+    the mock-up, the tests and later the real wizard.

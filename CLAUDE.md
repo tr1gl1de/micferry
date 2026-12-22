@@ -15,6 +15,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy -p micferry-cli --target aarch64-apple-darwin   # also x86_64-pc-windows-msvc
 cargo build -p micferry-agent && cargo test --workspace
 actionlint
+cd app && npm run lint && npm test && npm run test:layout   # BROWSER_PATH if there is no Chrome
 ```
 
 ## Way of working

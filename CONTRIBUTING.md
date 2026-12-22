@@ -2,6 +2,18 @@
 
 Issues and pull requests are welcome in English or Russian.
 
+## The interface
+
+```sh
+cd app
+npm ci
+npm run dev          # clickable mock-up of the wizard
+npm run lint && npm test && npm run test:layout
+```
+
+`test:layout` needs Chrome, or `BROWSER_PATH` with the path to a Chromium.
+Every text goes into all three languages at once.
+
 ## Before a pull request
 
 ```sh

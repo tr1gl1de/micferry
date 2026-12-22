@@ -11,7 +11,10 @@ use serde::Serialize;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewWindow,
+    WindowEvent,
+};
 
 /// Everything the window shows.
 #[derive(Clone, Serialize)]
@@ -260,6 +263,29 @@ pub fn show(app: &AppHandle) {
     }
 }
 
+/// On a small screen the buttons must not end up behind the taskbar.
+fn fit(window: &WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = window.current_monitor()? else {
+        return Ok(());
+    };
+    let (area, inner, outer) = (
+        monitor.work_area(),
+        window.inner_size()?,
+        window.outer_size()?,
+    );
+    if outer.height > area.size.height {
+        let frame = outer.height.saturating_sub(inner.height);
+        let height = area.size.height.saturating_sub(frame);
+        window.set_size(PhysicalSize::new(inner.width, height))?;
+    }
+    let left = area.size.width.saturating_sub(outer.width) / 2;
+    let top = area.size.height.saturating_sub(outer.height) / 2;
+    window.set_position(PhysicalPosition::new(
+        area.position.x + left as i32,
+        area.position.y + top as i32,
+    ))
+}
+
 fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
@@ -354,6 +380,12 @@ pub fn run() {
             if settings.enabled && settings.host.is_some() {
                 let _ = state.start();
             }
+            if let Some(window) = app.get_webview_window("main")
+                && let Err(e) = fit(&window)
+            {
+                eprintln!("cannot place the window: {e}");
+            }
+            show(app.handle());
             #[cfg(target_os = "macos")]
             stay_awake();
             Ok(())

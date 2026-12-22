@@ -1,0 +1,17 @@
+[package]
+name = "micferry-agent"
+description = "Linux side of Micferry: virtual microphone for Claude Code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+micferry-core = { path = "../core" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

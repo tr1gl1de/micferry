@@ -1,0 +1,17 @@
+[package]
+name = "micferry-core"
+description = "Core of Micferry: protocol, transport, audio capture and session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sha2 = "0.10"
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+cpal = "0.18"

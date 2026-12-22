@@ -1,0 +1,157 @@
+name: Build
+
+# Test builds. They run after a green CI on main if the code has changed since
+# the last successful build, or by hand.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  plan:
+    name: Is a build needed
+    # Pull requests, including those from forks, never get here.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          needed=true
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            # Runs that skipped the build are successful too, so look for the
+            # newest run that has artifacts.
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select(.name | startswith("micferry-cli-"))][0].name // ""')
+            last=${last##*-}
+            if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
+              git diff --quiet "$last" HEAD -- . ':!docs' ':!*.md' ':!.github' ':.github/workflows/build.yml'; then
+              needed=false
+            fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          echo "Commit $sha, build needed: $needed" >> "$GITHUB_STEP_SUMMARY"
+
+  agent:
+    name: Linux agent
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - run: rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: >-
+          cargo build --release --locked -p micferry-agent
+          --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+      - name: Collect and check
+        run: |
+          mkdir agents
+          for arch in x86_64 aarch64; do
+            cp "target/$arch-unknown-linux-musl/release/micferry-agent" "agents/micferry-agent-$arch"
+          done
+          file agents/*
+          test "$(file agents/* | grep -cE 'static(ally|-pie) linked')" = 2
+          agents/micferry-agent-x86_64 --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agents
+          path: agents
+          retention-days: 7
+          if-no-files-found: error
+
+  cli:
+    name: Console client (${{ matrix.name }})
+    needs: [plan, agent]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos
+            os: macos-26
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+          - name: windows
+            os: windows-2025
+            targets: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      MICFERRY_AGENT_DIR: ${{ github.workspace }}/agents
+      MICFERRY_COMMIT: ${{ needs.plan.outputs.sha }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      TARGETS: ${{ matrix.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agents
+          path: agents
+      - run: rustup target add $TARGETS
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: |
+          for target in $TARGETS; do
+            cargo build --release --locked -p micferry-cli --target "$target"
+          done
+          mkdir out
+      - name: Make a universal binary and sign it ad hoc
+        if: runner.os == 'macOS'
+        run: |
+          lipo -create -output out/micferry target/*-apple-darwin/release/micferry
+          codesign --force --sign - out/micferry
+          codesign --verify --strict --verbose=2 out/micferry
+          lipo out/micferry -verify_arch arm64 x86_64
+      - if: runner.os == 'Windows'
+        run: cp target/x86_64-pc-windows-msvc/release/micferry.exe out/
+      - name: Start it and check that the agent is inside
+        run: |
+          unset MICFERRY_AGENT_DIR
+          out/micferry --version | tee version.txt
+          grep -q "${MICFERRY_COMMIT:0:12}" version.txt
+          out/micferry --host micferry-check.invalid --tone 440 2>&1 | tee check.txt || true
+          grep -q "server address was not found" check.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: micferry-cli-${{ matrix.name }}-${{ needs.plan.outputs.sha }}
+          path: out
+          retention-days: 7
+          if-no-files-found: error

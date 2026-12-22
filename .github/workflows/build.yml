@@ -64,7 +64,7 @@ jobs:
               --jq '[.artifacts[] | select(.name | startswith("micferry-cli-"))][0].name // ""')
             last=${last##*-}
             if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
-              git diff --quiet "$last" HEAD -- . ':!docs' ':!*.md' ':!.github' ':.github/workflows/build.yml'; then
+              git diff --quiet "$last" HEAD -- . ':!docs' ':!app' ':!*.md' ':!.github' ':.github/workflows/build.yml'; then
               needed=false
             fi
           fi

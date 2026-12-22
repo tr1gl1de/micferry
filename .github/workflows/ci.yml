@@ -29,6 +29,36 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: shellcheck agent/src/claude-voice.sh
 
+  interface:
+    name: Interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm test
+      - name: Nothing is cut off in any language
+        run: npm run test:layout
+      - name: Cargo and npm have the same version
+        run: |
+          cargo=$(cargo metadata --no-deps --format-version 1 --manifest-path ../Cargo.toml |
+            jq -r '[.packages[].version] | unique | join(" ")')
+          npm=$(jq -r .version package.json)
+          echo "Cargo: $cargo, npm: $npm"
+          test "$cargo" = "$npm"
+
   audit:
     name: Known vulnerabilities
     runs-on: ubuntu-24.04

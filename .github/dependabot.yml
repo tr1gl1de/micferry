@@ -14,4 +14,10 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
-  # npm is added together with the interface in app/.
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]

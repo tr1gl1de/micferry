@@ -6,7 +6,7 @@
 | :-- | :-- |
 | 0. Repository and prototype | built, waits for the live check |
 | 1. Prototype on Windows | not started |
-| 2. Tray application, first beta | built ahead of its turn, 0.1.0-beta.1 waits for the live check |
+| 2. Tray application, first beta | built ahead of its turn, 0.1.0-beta.2 waits for the live check |
 | 3. Wizard mock-up | built ahead of its turn, waits for approval of the look |
 | 4. Wizard | not started |
 | 5. Pairing codes and diagnostics | not started |
@@ -35,6 +35,10 @@ The wizard mock-up in `app` (made-up data, no real actions): every button
 leads somewhere, every path can be finished, all texts exist in Russian,
 English and Kazakh, and nothing is cut off in a real browser.
 
+The first login with the real OpenSSH on Linux: a new server, a wrong and a
+right passphrase, a refusal; afterwards Micferry's own key works without
+questions. The installation of packages with the real `sudo` and a password.
+
 The application for macOS (Intel runner) and Windows: installs from the DMG
 and the installer, starts, shows its window and talks to it. Its window fits
 in all states and languages in a browser with made-up data. Starting, stopping
@@ -52,6 +56,9 @@ and switching connections are covered by unit tests with a fake server.
 - When the Linux side is overloaded (load average about twice the number of
   processor cores), pieces of 40-100 ms may drop out of the sound.
 
+- 2026-12-22: the application 0.1.0-beta.1 on a Mac connected to Ubuntu 24.04
+  in WSL2 over SSH, installed its part and kept the connection.
+
 ## Not checked yet
 
 - A real microphone, on macOS and on Windows.
@@ -60,8 +67,9 @@ and switching connections are covered by unit tests with a fake server.
 - A real network failure, sleep and wake.
 - Sending sound from Windows.
 - Starting anything on Apple Silicon (built and signed, but not run).
-- The application with a real server, its tray menu, the terminal it opens and
-  the permission questions of macOS.
+- Login with a password (rather than a passphrase), and any login from the
+  application on macOS and Windows.
+- The tray menu and the permission questions of macOS.
 - The Kazakh texts have not been read by a native speaker.
 - The mock-up with a screen reader.
 
@@ -71,4 +79,4 @@ and switching connections are covered by unit tests with a fake server.
 2. Stage 1: WSLg first, then the `wsl.exe` transport and SSH from Windows.
 
 Left for the wizard: the list of SSH aliases (`Include`, patterns), shell
-aliases, a terminal window for passwords and unknown servers.
+aliases.

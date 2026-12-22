@@ -51,3 +51,10 @@ Short notes on choices that are not obvious from the code. Newest last.
     other programs is needed, and its disappearance tells us to go on.
 21. **The application tells macOS that it is busy.** Otherwise a program
     without a window is slowed down, and the sound breaks.
+22. **No terminals; replaces 20.** The user's decision of 2026-12-22: a terminal
+    scares people off. ssh asks through `SSH_ASKPASS`, which is Micferry itself
+    and a local socket or named pipe with a random token. The sudo password
+    goes through the standard input of ssh.
+23. **Micferry's own key only after a password or a passphrase was needed.**
+    The background connection cannot ask, and storing passwords is out of the
+    question. Where the user's keys already work, nothing is added.

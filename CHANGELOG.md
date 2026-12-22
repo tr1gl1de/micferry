@@ -5,6 +5,18 @@ versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-22
+
+### Changed
+
+- Passwords and questions about a new server appear in the window. Micferry no
+  longer opens a terminal and installs missing packages itself.
+
+### Added
+
+- Login with a password: it is needed once, then Micferry uses a key of its
+  own. Your keys stay untouched, and removing Micferry removes the key.
+
 ## [0.1.0-beta.1] - 2026-12-22
 
 The first version for testing.

@@ -30,7 +30,7 @@ Micferry — независимый проект. Компания Anthropic е�
 - Mac либо компьютер с Windows 10 или 11 и микрофон.
 - Ubuntu или Debian там, где работает Claude Code. Другие системы не
   проверялись.
-- Команда `ssh <имя>`, которая подключается туда и не спрашивает пароль.
+- Доступ к тому компьютеру через `ssh`, по ключу или по паролю.
 - Вход в Claude Code через аккаунт Claude.ai. С API-ключом `/voice` не
   работает.
 
@@ -40,14 +40,14 @@ Micferry — независимый проект. Компания Anthropic е�
 Micferry в «Программы»:
 
 ```sh
-curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/Micferry-macos.dmg && open ~/Downloads/Micferry-macos.dmg
+curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.2/Micferry-macos.dmg && open ~/Downloads/Micferry-macos.dmg
 ```
 
-Можно [скачать файл](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/Micferry-macos.dmg) и браузером. Но подписи Apple у
+Можно [скачать файл](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.2/Micferry-macos.dmg) и браузером. Но подписи Apple у
 приложения пока нет, и macOS его заблокирует. Тогда откройте Системные
 настройки → Конфиденциальность и безопасность и нажмите «Всё равно открыть».
 
-**Windows 10 и 11.** [Скачайте установщик](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/Micferry-windows-setup.exe) и
+**Windows 10 и 11.** [Скачайте установщик](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.2/Micferry-windows-setup.exe) и
 запустите его. Если Windows предупредит о неизвестном издателе, нажмите
 «Подробнее» → «Выполнить в любом случае».
 
@@ -58,8 +58,8 @@ curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/re
 
 1. Откройте Micferry и выберите компьютер, где работает Claude Code. Имена,
    с которыми вы подключаетесь через `ssh`, он найдёт сам.
-2. Micferry подготовит тот компьютер. Если там чего-то не хватает, откроется
-   терминал, и пароль вы введёте в нём сами.
+2. Micferry подготовит тот компьютер. Если понадобится ваш пароль от него,
+   Micferry спросит его один раз и не сохранит.
 3. Когда появится «Можно говорить», откройте Claude Code на том компьютере
    командой из окна. Обычно это:
 
@@ -80,7 +80,7 @@ curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/re
 | :-- | :-- |
 | `claude-voice: command not found` | Запустите `~/.local/bin/claude-voice` или откройте новый терминал |
 | Из микрофона идёт только тишина | macOS: Системные настройки → Конфиденциальность и безопасность → Микрофон → разрешите Micferry. Windows: Параметры → Конфиденциальность → Микрофон |
-| Сервер отклонил вход | `ssh my-server` должен работать без пароля. Если у ключа есть пароль, выполните `ssh-add` |
+| Сервер отклонил вход | Нажмите «Войти» и один раз введите пароль. Если не помогло, сервер может не пускать по паролю: спросите его владельца |
 | Теряется начало фразы | В Micferry: Настройки → «Не выключать микрофон между фразами» |
 | Используется не тот микрофон | Выберите другой в окне |
 | Компьютер не отвечает, хотя `ssh` работает (macOS) | Системные настройки → Конфиденциальность и безопасность → Локальная сеть → разрешите Micferry |
@@ -98,7 +98,8 @@ curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/re
 - Звук идёт только на ваш сервер, внутри вашего SSH-соединения. Оттуда Claude
   Code отправляет его в Anthropic для распознавания, как и всегда.
 - Micferry не сохраняет звук и не пишет его в журнал. Телеметрии нет.
-- Сетевые порты не открываются, пароли не запрашиваются.
+- Сетевые порты не открываются. Пароли идут сразу на ваш сервер и не
+  сохраняются.
 
 Как это устроено: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (на английском).
 Лицензия: [MIT](LICENSE).

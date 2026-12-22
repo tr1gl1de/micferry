@@ -8,7 +8,12 @@ Only the latest version receives fixes.
 
 ## What Micferry promises
 
-- It never asks for or stores passwords, and never turns off the check of a
+- Passwords are typed in its window and go straight to ssh or sudo inside the
+  SSH connection. They are never stored, logged, or put on a command line.
+- After a login with a password it leaves its own key on the server, without a
+  passphrase and readable only by you on your computer. "Remove Micferry"
+  takes the key off the server.
+- It never turns off the check of a
   server's key.
 - It never saves or logs sound. There is no telemetry.
 - It opens no network ports. Sound travels only inside your SSH connection.

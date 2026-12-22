@@ -55,12 +55,14 @@ cd app && npm run lint && npm test && npm run test:layout   # BROWSER_PATH if th
 
 - `core` knows nothing about the interface. Transports share one trait.
 - Only `ssh <alias>`: never copy or edit the user's SSH config, keys or
-  `known_hosts`. Never turn off host key checking. Pass the alias as a
+  `known_hosts` (ssh itself adds a server the user has confirmed). Micferry may
+  have one key of its own. Never turn off host key checking. Pass the alias as a
   separate argument; reject a leading `-`.
-- Never ask for or store passwords. Never save or log sound. No telemetry. No
+- Passwords are typed in Micferry's window, go straight to ssh or sudo, and are
+  never stored, logged, or put on a command line. Never save or log sound. No telemetry. No
   network ports.
-- The agent works without root. Show sudo commands to the user and run them in
-  a visible terminal.
+- The agent works without root. Sudo only installs packages; the command is
+  shown under "Details". Do not open terminals: they scare people.
 - Undo removes only what Micferry added. Never delete WSL, Ubuntu or files.
 - Interface: Russian, English, Kazakh. One question per screen, plain words.
   "PulseAudio", "SSH", "port" and "agent" only under "Details".

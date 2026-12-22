@@ -29,8 +29,7 @@ Micferry is an independent project. It is not made or endorsed by Anthropic.
 - A Mac, or a PC with Windows 10 or 11, with a microphone.
 - Ubuntu or Debian on the side where Claude Code runs. Other systems have not
   been tested.
-- A working `ssh <name>` command that leads there without asking for a
-  password.
+- `ssh` access to that computer, with a key or with a password.
 - A Claude.ai account in Claude Code. `/voice` does not work with an API key.
 
 ## Install
@@ -39,14 +38,14 @@ Micferry is an independent project. It is not made or endorsed by Anthropic.
 Micferry into Applications:
 
 ```sh
-curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/Micferry-macos.dmg && open ~/Downloads/Micferry-macos.dmg
+curl -fLo ~/Downloads/Micferry-macos.dmg https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.2/Micferry-macos.dmg && open ~/Downloads/Micferry-macos.dmg
 ```
 
-You can also [download the file](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/Micferry-macos.dmg) with a browser. The
+You can also [download the file](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.2/Micferry-macos.dmg) with a browser. The
 app is not signed by Apple yet, so macOS will then block it: open System
 Settings → Privacy & Security and press "Open Anyway".
 
-**Windows 10 and 11.** [Download the installer](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.1/Micferry-windows-setup.exe)
+**Windows 10 and 11.** [Download the installer](https://github.com/tr1gl1de/micferry/releases/download/v0.1.0-beta.2/Micferry-windows-setup.exe)
 and run it. If Windows warns about an unknown publisher, press "More info" →
 "Run anyway".
 
@@ -57,8 +56,8 @@ All versions are on the
 
 1. Open Micferry and choose the computer where Claude Code runs. Micferry
    finds the names you use with `ssh`.
-2. Micferry prepares that computer. If something is missing there, it opens a
-   terminal, and you type the password yourself.
+2. Micferry prepares that computer. If it needs your password there, it asks
+   for it once and does not keep it.
 3. When it says "Ready for your voice", start Claude Code on that computer
    with the command from the window, usually:
 
@@ -79,7 +78,7 @@ window: Micferry stays in the menu bar or near the clock.
 | :-- | :-- |
 | `claude-voice: command not found` | Run `~/.local/bin/claude-voice`, or open a new terminal |
 | Only silence comes from the microphone | macOS: System Settings → Privacy & Security → Microphone → allow Micferry. Windows: Settings → Privacy → Microphone |
-| The server refused the login | `ssh my-server` must work without a password. If your key has a passphrase, run `ssh-add` |
+| The server refused the login | Press "Log in" and enter the password once. If that does not help, the server may not allow passwords: ask its owner |
 | The beginning of a phrase is lost | In Micferry: Settings → "Keep the microphone on between phrases" |
 | The wrong microphone is used | Choose another one in the window |
 | The computer does not answer, but `ssh` works (macOS) | System Settings → Privacy & Security → Local Network → allow Micferry |
@@ -97,7 +96,8 @@ application itself. Packages that were installed with `apt` stay;
 - Sound goes only to your server, inside your SSH connection. From there
   Claude Code sends it to Anthropic for recognition, as it always does.
 - Micferry never saves or logs sound, and it has no telemetry.
-- It opens no network ports and never asks for passwords.
+- It opens no network ports. Passwords go straight to your server and are never
+  stored.
 
 How it works inside: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 License: [MIT](LICENSE).

@@ -1,12 +1,12 @@
 # Status
 
-**Now: stage 0, the console prototype. Waiting for a check with a live voice.**
+**Now: stage 2, the first beta of the application. Waiting for a check with a live voice.**
 
 | Stage | State |
 | :-- | :-- |
 | 0. Repository and prototype | built, waits for the live check |
 | 1. Prototype on Windows | not started |
-| 2. Tray application, first beta | not started; `release.yml` is ready and has made a console test version, 0.1.0-beta.1 |
+| 2. Tray application, first beta | built ahead of its turn, 0.1.0-beta.1 waits for the live check |
 | 3. Wizard mock-up | built ahead of its turn, waits for approval of the look |
 | 4. Wizard | not started |
 | 5. Pairing codes and diagnostics | not started |
@@ -35,6 +35,11 @@ The wizard mock-up in `app` (made-up data, no real actions): every button
 leads somewhere, every path can be finished, all texts exist in Russian,
 English and Kazakh, and nothing is cut off in a real browser.
 
+The application for macOS (Intel runner) and Windows: installs from the DMG
+and the installer, starts, shows its window and talks to it. Its window fits
+in all states and languages in a browser with made-up data. Starting, stopping
+and switching connections are covered by unit tests with a fake server.
+
 ## Checked by hand
 
 - 2026-12-22, Ubuntu 24.04 in WSL2: the recording module of Claude Code
@@ -54,7 +59,9 @@ English and Kazakh, and nothing is cut off in a real browser.
   phrase is kept.
 - A real network failure, sleep and wake.
 - Sending sound from Windows.
-- Starting the client on Apple Silicon (built and signed, but not run).
+- Starting anything on Apple Silicon (built and signed, but not run).
+- The application with a real server, its tray menu, the terminal it opens and
+  the permission questions of macOS.
 - The Kazakh texts have not been read by a native speaker.
 - The mock-up with a screen reader.
 

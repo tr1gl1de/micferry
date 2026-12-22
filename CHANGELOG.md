@@ -7,10 +7,12 @@ versions follow [SemVer](https://semver.org).
 
 ## [0.1.0-beta.1] - 2026-12-22
 
-The console prototype, for testing. There is no application window yet.
+The first version for testing.
 
 ### Added
 
+- Application for the menu bar (macOS) and the tray (Windows): choice of the
+  computer and the microphone, microphone test, status, help with errors.
 - Console prototype for macOS and Windows: `micferry --host <ssh alias>`.
 - Linux agent with a virtual microphone and the `claude-voice` command. The
   client installs and updates it.

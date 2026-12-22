@@ -40,8 +40,14 @@ Short notes on choices that are not obvious from the code. Newest last.
     Claude Code listened, but not what it recognized.
 16. **Wizard screens are data, not components.** The same descriptions serve
     the mock-up, the tests and later the real wizard.
-17. **The console prototype is released as 0.1.0-beta.1.** Files in Actions
-    need a GitHub login and disappear after seven days. A tag prepares a draft
-    with checksums and an attestation; it is published after a look at it.
-18. **The Mac file is a `tar.gz` fetched with `curl`.** It keeps the right to
-    run, and macOS does not quarantine it as it does browser downloads.
+17. **Releases contain only the application.** The console client stays for
+    development; its files are attached to every run of the Build workflow.
+18. **The README offers `curl` for the DMG.** macOS quarantines browser
+    downloads and blocks unsigned applications from them.
+19. **Apple Silicon has its own workflow.** Its runners can take hours or never
+    come, so releases are built on Intel. The files are universal.
+20. **What needs an answer runs in a visible terminal.** On macOS it is a
+    `.command` file that deletes itself at the end: no permission to control
+    other programs is needed, and its disappearance tells us to go on.
+21. **The application tells macOS that it is busy.** Otherwise a program
+    without a window is slowed down, and the sound breaks.

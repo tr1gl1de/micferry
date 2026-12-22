@@ -10,15 +10,15 @@ on:
   workflow_dispatch:
     inputs:
       macos:
-        description: macOS runner. Take the Intel one when Apple Silicon runners are busy
+        description: macOS runner. The files work on both kinds of Mac either way
         type: choice
-        options: [macos-26, macos-26-intel]
+        options: [macos-26-intel, macos-26]
   # release.yml builds its files here too.
   workflow_call:
     inputs:
       macos:
         type: string
-        default: macos-26
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -71,7 +71,7 @@ jobs:
               --jq '[.artifacts[] | select(.name | startswith("micferry-cli-"))][0].name // ""')
             last=${last##*-}
             if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
-              git diff --quiet "$last" HEAD -- . ':!docs' ':!app' ':!*.md' ':!.github' ':.github/workflows/build.yml'; then
+              git diff --quiet "$last" HEAD -- . ':!docs' ':!*.md' ':!.github' ':.github/workflows/build.yml'; then
               needed=false
             fi
           fi
@@ -112,20 +112,20 @@ jobs:
           if-no-files-found: error
 
   cli:
-    name: Console client (${{ matrix.name }})
+    name: Programs (${{ matrix.name }})
     needs: [plan, agent]
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: macos
-            os: ${{ inputs.macos || 'macos-26' }}
+            os: ${{ inputs.macos || 'macos-26-intel' }}
             targets: aarch64-apple-darwin x86_64-apple-darwin
           - name: windows
             os: windows-2025
             targets: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -174,5 +174,88 @@ jobs:
         with:
           name: micferry-cli-${{ matrix.name }}-${{ needs.plan.outputs.sha }}
           path: out
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: app
+      - name: Build the application
+        working-directory: app
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            npx tauri build --bundles nsis
+          else
+            npx tauri build --target universal-apple-darwin --bundles app,dmg
+          fi
+          mkdir ../app-out
+      - name: Check the application for macOS
+        if: runner.os == 'macOS'
+        run: |
+          mkdir mounted
+          hdiutil attach -nobrowse -mountpoint mounted target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          app=mounted/Micferry.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - --xml "$app" | tee entitlements.txt
+          grep -q com.apple.security.device.audio-input entitlements.txt
+          codesign -dv "$app" 2>&1 | grep -q runtime
+          for key in NSMicrophoneUsageDescription NSLocalNetworkUsageDescription; do
+            /usr/libexec/PlistBuddy -c "Print $key" "$app/Contents/Info.plist"
+          done
+          lipo "$app/Contents/MacOS/micferry-app" -verify_arch arm64 x86_64
+          cp -R "$app" /Applications/
+          hdiutil detach mounted
+          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg app-out/Micferry-macos.dmg
+          open /Applications/Micferry.app
+      - name: Check the application for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item target/release/bundle/nsis/*-setup.exe app-out/Micferry-windows-setup.exe
+          Start-Process app-out/Micferry-windows-setup.exe -ArgumentList /S -Wait
+          Start-Process "$env:LOCALAPPDATA/Micferry/micferry-app.exe"
+      - name: It has to start, show its window and stay alive
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            settings="$APPDATA/io.github.tr1gl1de.micferry/settings.json"
+          else
+            settings="$HOME/Library/Application Support/io.github.tr1gl1de.micferry/settings.json"
+          fi
+          # The window itself writes its language there, so this proves that
+          # the page has loaded and talks to the program.
+          for _ in $(seq 60); do
+            grep -q '"language": "' "$settings" 2>/dev/null && break
+            sleep 1
+          done
+          cat "$settings"
+          grep -q '"language": "' "$settings"
+          sleep 5
+          mkdir -p screenshot
+          if [ "$RUNNER_OS" = Windows ]; then
+            tasklist | grep -i micferry-app
+            powershell -NoProfile -Command '
+              Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+              $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+              [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
+              $b.Save("screenshot/windows.png")'
+          else
+            pgrep -l micferry-app
+            screencapture -x screenshot/macos.png
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshot-${{ matrix.name }}
+          path: screenshot
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: micferry-app-${{ matrix.name }}-${{ needs.plan.outputs.sha }}
+          path: app-out
           retention-days: 7
           if-no-files-found: error

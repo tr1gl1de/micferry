@@ -61,23 +61,21 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: micferry-cli-macos-${{ github.sha }}
-          path: macos
+          name: micferry-app-macos-${{ github.sha }}
+          path: files
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: micferry-cli-windows-${{ github.sha }}
-          path: windows
-      - name: Pack
+          name: micferry-app-windows-${{ github.sha }}
+          path: files
+      - name: Checksums
         run: |
-          mkdir files
-          chmod 755 macos/micferry
-          tar -C macos --owner=0 --group=0 --numeric-owner -czf files/micferry-macos.tar.gz micferry
-          (cd windows && zip -9 ../files/micferry-windows.zip micferry.exe)
           cd files
-          sha256sum micferry-* | tee SHA256SUMS
+          test -s Micferry-macos.dmg
+          test -s Micferry-windows-setup.exe
+          sha256sum Micferry-* | tee SHA256SUMS
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: files/micferry-*
+          subject-path: files/Micferry-*
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}

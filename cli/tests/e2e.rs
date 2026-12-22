@@ -146,8 +146,18 @@ impl Server {
         samples(&out.stdout)
     }
 
+    /// `claude-voice`, or our other name if that one is taken.
+    fn launcher(&self) -> PathBuf {
+        let bin = self.root.join(".local/bin");
+        let other = bin.join("claude-micferry");
+        if other.exists() {
+            return other;
+        }
+        bin.join("claude-voice")
+    }
+
     fn recorder(&self, seconds: u32) -> Command {
-        let mut cmd = Command::new(self.root.join(".local/bin/claude-voice"));
+        let mut cmd = Command::new(self.launcher());
         cmd.args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"])
             .args(["-d", &seconds.to_string()])
             .env("HOME", &self.root)
@@ -397,6 +407,22 @@ fn the_newest_device_wins() {
     assert_tone(&server.record(2), 880.0);
     second.quit();
     server.assert_nothing_runs();
+}
+
+#[test]
+fn keeps_a_foreign_claude_voice() {
+    let Some(server) = Server::new("foreign") else {
+        return;
+    };
+    let bin = server.root.join(".local/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("claude-voice"), "mine").unwrap();
+    let client = server.client(&["--tone", "440"]);
+    client.expect("run: claude-micferry");
+    assert_tone(&server.record(2), 440.0);
+    client.quit();
+    let kept = fs::read_to_string(bin.join("claude-voice")).unwrap();
+    assert_eq!(kept, "mine");
 }
 
 #[test]

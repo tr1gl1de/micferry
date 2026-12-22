@@ -40,7 +40,8 @@ microphone would hear them.
 - `~/.local/share/micferry/run` (mode 0700): socket, PulseAudio config, its
   error log;
 - `~/.local/share/micferry/asound.conf`;
-- `~/.local/bin/claude-voice`.
+- `~/.local/bin/claude-voice`, or `claude-micferry` if the first name is
+  already taken by something else.
 
 ## Protocol, version 1
 
@@ -52,8 +53,8 @@ Client to agent, binary frames: `[kind: u8][length: u16 LE][payload]`.
 | 2 | ping, every 3 s | none |
 | 3 | bye | none |
 
-Agent to client, text lines: `MICFERRY <event>`. Events: `hello <protocol>
-<version>`, `listening on|off`, `pong`, `replaced`, `missing-packages …`,
+Agent to client, text lines: `MICFERRY <event>`. Events:
+`hello <protocol> <version> <command>`, `listening on|off`, `pong`, `replaced`, `missing-packages …`,
 `need-agent <arch>`, `failed <why>`. Other lines are ignored, because login
 scripts may print something.
 

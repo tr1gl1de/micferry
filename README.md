@@ -47,6 +47,9 @@ Micferry is an independent project. It is not made or endorsed by Anthropic.
    claude-voice
    ```
 
+   If you already have your own `claude-voice`, Micferry leaves it alone and
+   shows another name to use.
+
 4. Type `/voice tap`. Now press Space briefly, speak, and press it again.
 
 The microphone turns on only while Claude Code is listening.

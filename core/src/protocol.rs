@@ -96,7 +96,12 @@ fn fill(input: &mut impl Read, buf: &mut [u8]) -> io::Result<bool> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     /// The virtual microphone is ready.
-    Hello { protocol: u32, version: String },
+    Hello {
+        protocol: u32,
+        version: String,
+        /// What to type instead of `claude`.
+        command: String,
+    },
     /// Somebody started (`true`) or stopped reading the virtual microphone.
     Listening(bool),
     /// Sent regularly so the client can tell a dead connection.
@@ -114,7 +119,11 @@ pub enum Event {
 impl Event {
     pub fn to_line(&self) -> String {
         let body = match self {
-            Event::Hello { protocol, version } => format!("hello {protocol} {version}"),
+            Event::Hello {
+                protocol,
+                version,
+                command,
+            } => format!("hello {protocol} {version} {command}"),
             Event::Listening(true) => "listening on".into(),
             Event::Listening(false) => "listening off".into(),
             Event::Pong => "pong".into(),
@@ -131,10 +140,11 @@ impl Event {
         let (name, rest) = body.split_once(' ').unwrap_or((body, ""));
         Some(match name {
             "hello" => {
-                let (protocol, version) = rest.split_once(' ')?;
+                let mut words = rest.split(' ');
                 Event::Hello {
-                    protocol: protocol.parse().ok()?,
-                    version: version.into(),
+                    protocol: words.next()?.parse().ok()?,
+                    version: words.next()?.into(),
+                    command: words.next()?.into(),
                 }
             }
             "listening" => Event::Listening(rest == "on"),
@@ -191,6 +201,7 @@ mod tests {
             Event::Hello {
                 protocol: 1,
                 version: "0.1.0".into(),
+                command: "claude-voice".into(),
             },
             Event::Listening(true),
             Event::Listening(false),

@@ -31,7 +31,10 @@ pub enum Status {
     /// The Linux part is being installed or updated.
     Installing,
     /// Everything is ready; the microphone is off until somebody listens.
-    Ready,
+    /// `command` starts Claude Code on the server.
+    Ready {
+        command: String,
+    },
     /// The microphone is on.
     Recording,
     /// Loudness of the sound being sent, about ten times a second.
@@ -303,6 +306,7 @@ impl Session<'_> {
         let mut deadline = Instant::now() + HELLO_TIMEOUT;
         let mut next_ping = Instant::now();
         let mut recording = false;
+        let mut command = String::new();
         let mut clock = SystemTime::now();
         loop {
             if self.stopping() {
@@ -353,10 +357,13 @@ impl Session<'_> {
                     let why = format!("unexpected protocol version {protocol}");
                     return End::Final(Stopped::Agent(why));
                 }
-                Event::Hello { .. } => {
+                Event::Hello { command: name, .. } => {
                     *connected = true;
+                    command = name;
                     deadline = Instant::now() + PONG_TIMEOUT;
-                    (self.on_status)(Status::Ready);
+                    (self.on_status)(Status::Ready {
+                        command: command.clone(),
+                    });
                     if self.options.always_on {
                         self.source.start(sink(queue.clone(), tx.clone()));
                     }
@@ -370,7 +377,13 @@ impl Session<'_> {
                             self.source.stop();
                         }
                     }
-                    (self.on_status)(if on { Status::Recording } else { Status::Ready });
+                    (self.on_status)(if on {
+                        Status::Recording
+                    } else {
+                        Status::Ready {
+                            command: command.clone(),
+                        }
+                    });
                 }
                 Event::Listening(_) | Event::Pong => {}
                 Event::Replaced => return End::Final(Stopped::Replaced),

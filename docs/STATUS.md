@@ -24,6 +24,7 @@ OpenSSH and PulseAudio and a synthetic tone:
 - recording goes on after the connection breaks or hangs and after PulseAudio
   is killed; the address of the sound server does not change;
 - the newest device wins, the other one is told about it;
+- an existing foreign `claude-voice` stays, and ours gets another name;
 - missing packages and an unknown server are explained;
 - no processes are left after exit, `--remove` deletes everything.
 

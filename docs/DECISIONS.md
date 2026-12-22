@@ -30,3 +30,6 @@ Short notes on choices that are not obvious from the code. Newest last.
     `ProxyCommand`: a real login, no open port, a temporary home directory.
 12. **Rust is pinned** in `rust-toolchain.toml`, so that a new linter does not
     break CI by itself.
+13. **A foreign `claude-voice` is never replaced.** Ours then becomes
+    `claude-micferry`, and the client shows the right name. Refusing to install
+    would leave the person without a next step.

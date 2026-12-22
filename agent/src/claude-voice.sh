@@ -1,6 +1,6 @@
 #!/bin/sh
 # Created by Micferry. Runs Claude Code with the Micferry microphone.
-# Remove it with: micferry --host <server> --remove
+# To remove: micferry --host <server> --remove
 base="$HOME/.local/share/micferry"
 if ! [ -S "$base/run/native" ]; then
     echo "Micferry is not connected. Turn it on, and /voice will start working." >&2

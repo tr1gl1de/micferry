@@ -22,7 +22,7 @@ fn main() -> std::process::ExitCode {
         }
     };
     let result = match std::env::args().nth(1).as_deref() {
-        Some("setup") => install::setup(&paths),
+        Some("setup") => install::setup(&paths).map(drop),
         Some("serve") => serve::serve(&paths),
         Some("remove") => install::remove(&paths),
         Some("--version") => {

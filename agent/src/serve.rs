@@ -23,11 +23,15 @@ pub fn serve(paths: &Paths) -> Result<()> {
         emit(&Event::MissingPackages(missing));
         return Ok(());
     }
-    let started = install::setup(paths).and_then(|()| pulse::ensure_running(paths));
-    if let Err(why) = started {
-        emit(&Event::Failed(why));
-        return Ok(());
-    }
+    let started =
+        install::setup(paths).and_then(|command| pulse::ensure_running(paths).map(|()| command));
+    let command = match started {
+        Ok(command) => command,
+        Err(why) => {
+            emit(&Event::Failed(why));
+            return Ok(());
+        }
+    };
 
     let id = claim_session(paths)?;
     let last_frame = Mutex::new(Instant::now());
@@ -52,6 +56,7 @@ pub fn serve(paths: &Paths) -> Result<()> {
         emit(&Event::Hello {
             protocol: PROTOCOL_VERSION,
             version: env!("CARGO_PKG_VERSION").into(),
+            command: command.into(),
         });
 
         let mut input = io::stdin().lock();

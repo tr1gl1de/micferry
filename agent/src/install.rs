@@ -11,6 +11,8 @@ pub type Result<T> = std::result::Result<T, String>;
 const CLAUDE_VOICE: &str = include_str!("claude-voice.sh");
 const ASOUND_CONF: &str = include_str!("asound.conf");
 const MARKER: &str = "Created by Micferry";
+/// The second name is for people who already have their own `claude-voice`.
+const COMMANDS: [&str; 2] = ["claude-voice", "claude-micferry"];
 
 pub struct Paths {
     home: PathBuf,
@@ -39,8 +41,8 @@ impl Paths {
     pub fn session(&self) -> PathBuf {
         self.run().join("session")
     }
-    fn claude_voice(&self) -> PathBuf {
-        self.home.join(".local/bin/claude-voice")
+    fn command(&self, name: &str) -> PathBuf {
+        self.home.join(".local/bin").join(name)
     }
 }
 
@@ -52,8 +54,8 @@ fn is_ours(path: &Path) -> bool {
     fs::read_to_string(path).is_ok_and(|s| s.contains(MARKER))
 }
 
-/// Safe to run again at any time.
-pub fn setup(paths: &Paths) -> Result<()> {
+/// Safe to run again at any time. Returns the command that starts Claude Code.
+pub fn setup(paths: &Paths) -> Result<&'static str> {
     let run = paths.run();
     fs::create_dir_all(&run).map_err(io(&run))?;
     for dir in [&paths.base, &run] {
@@ -74,13 +76,15 @@ pub fn setup(paths: &Paths) -> Result<()> {
     let conf = paths.base.join("asound.conf");
     fs::write(&conf, ASOUND_CONF).map_err(io(&conf))?;
 
-    let command = paths.claude_voice();
-    if fs::symlink_metadata(&command).is_ok() && !is_ours(&command) {
-        return Err(format!(
-            "{} already exists and was not created by Micferry",
-            command.display()
-        ));
-    }
+    let free = |name: &&str| {
+        let path = paths.command(name);
+        fs::symlink_metadata(&path).is_err() || is_ours(&path)
+    };
+    let name = COMMANDS.into_iter().find(free).ok_or_else(|| {
+        let dir = paths.command("");
+        format!("other programs named {COMMANDS:?} are in {}", dir.display())
+    })?;
+    let command = paths.command(name);
     let dir = command.parent().expect("has a parent");
     fs::create_dir_all(dir).map_err(io(dir))?;
     // A running shell reads scripts piece by piece, so replace the file
@@ -89,15 +93,18 @@ pub fn setup(paths: &Paths) -> Result<()> {
     fs::write(&new, CLAUDE_VOICE)
         .and_then(|()| fs::set_permissions(&new, fs::Permissions::from_mode(0o755)))
         .and_then(|()| fs::rename(&new, &command))
-        .map_err(io(&command))
+        .map_err(io(&command))?;
+    Ok(name)
 }
 
 /// Deletes only what `setup` and the client created.
 pub fn remove(paths: &Paths) -> Result<()> {
     crate::pulse::stop(paths);
-    let command = paths.claude_voice();
-    if is_ours(&command) {
-        fs::remove_file(&command).map_err(io(&command))?;
+    for name in COMMANDS {
+        let command = paths.command(name);
+        if is_ours(&command) {
+            fs::remove_file(&command).map_err(io(&command))?;
+        }
     }
     if paths.base.exists() {
         fs::remove_dir_all(&paths.base).map_err(io(&paths.base))?;
@@ -157,7 +164,7 @@ mod tests {
         setup(&p).unwrap();
         assert_eq!(fs::read(p.cookie()).unwrap(), cookie);
         remove(&p).unwrap();
-        assert!(!p.base.exists() && !p.claude_voice().exists());
+        assert!(!p.base.exists() && !p.command("claude-voice").exists());
         assert!(other.exists());
         fs::remove_dir_all(&p.home).unwrap();
     }
@@ -165,11 +172,18 @@ mod tests {
     #[test]
     fn someone_elses_claude_voice_is_kept() {
         let p = temp("foreign");
-        fs::create_dir_all(p.claude_voice().parent().unwrap()).unwrap();
-        fs::write(p.claude_voice(), "mine").unwrap();
-        assert!(setup(&p).is_err());
+        fs::create_dir_all(p.command("")).unwrap();
+        fs::write(p.command("claude-voice"), "mine").unwrap();
+        assert_eq!(setup(&p).unwrap(), "claude-micferry");
+        assert!(is_ours(&p.command("claude-micferry")));
         remove(&p).unwrap();
-        assert_eq!(fs::read_to_string(p.claude_voice()).unwrap(), "mine");
+        assert!(!p.command("claude-micferry").exists());
+        assert_eq!(
+            fs::read_to_string(p.command("claude-voice")).unwrap(),
+            "mine"
+        );
+        fs::write(p.command("claude-micferry"), "also mine").unwrap();
+        assert!(setup(&p).is_err());
         fs::remove_dir_all(&p.home).unwrap();
     }
 }

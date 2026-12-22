@@ -240,8 +240,8 @@ impl Screen {
         match status {
             Status::Connecting => println!("… Connecting"),
             Status::Installing => println!("… Installing the Linux part on the server"),
-            Status::Ready => {
-                println!("✓ Ready. On the server run: claude-voice (microphone is off)");
+            Status::Ready { command } => {
+                println!("✓ Ready. On the server run: {command} (microphone is off)");
             }
             Status::Recording => println!("● Claude Code is listening, microphone is on"),
             Status::MicProblem(why) => println!("! Microphone: {why}. Trying again"),

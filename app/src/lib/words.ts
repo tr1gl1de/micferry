@@ -1,4 +1,4 @@
-import type { Phase, ProblemKind } from './backend';
+import type { AskKind, Fault, Phase, ProblemKind } from './backend';
 import type { Text } from './i18n';
 
 /** Texts of the main window. `{host}` is the name of the computer. */
@@ -39,7 +39,10 @@ export const words = {
     on: ['Включить', 'Turn on', 'Қосу'],
     off: ['Выключить', 'Turn off', 'Өшіру'],
     retry: ['Проверить снова', 'Check again', 'Қайта тексеру'],
-    terminal: ['Открыть терминал', 'Open terminal', 'Терминалды ашу'],
+    login: ['Войти', 'Log in', 'Кіру'],
+    next: ['Продолжить', 'Continue', 'Жалғастыру'],
+    trust: ['Да, это он', 'Yes, that is it', 'Иә, сол'],
+    install: ['Установить', 'Install', 'Орнату'],
     settings: ['Открыть настройки', 'Open settings', 'Баптауларды ашу'],
     here: ['Говорить отсюда', 'Speak from here', 'Осы жерден сөйлеу'],
     test: ['Проверить', 'Test', 'Тексеру'],
@@ -125,9 +128,9 @@ export const words = {
     denied: {
       title: ['{host} вас не узнал', '{host} did not recognize you', '{host} сізді танымады'],
       text: [
-        'Откройте терминал: возможно, нужно ввести пароль от ключа. Если {host} каждый раз просит пароль, вход по ключу ещё не настроен.',
-        'Open the terminal: your key may need its passphrase. If {host} asks for a password every time, login with a key is not set up yet.',
-        'Терминалды ашыңыз: кілттің құпиясөзі керек болуы мүмкін. {host} әр жолы құпиясөз сұраса, кілтпен кіру әлі бапталмаған.',
+        'Войдите один раз с паролем от {host}. Дальше Micferry будет подключаться сам.',
+        'Log in once with your {host} password. After that Micferry connects by itself.',
+        '{host} құпиясөзімен бір рет кіріңіз. Әрі қарай Micferry өзі қосылады.',
       ],
     },
     hostKeyChanged: {
@@ -145,9 +148,9 @@ export const words = {
         '{host} бізге алғаш кездесті',
       ],
       text: [
-        'Терминал спросит, доверяете ли вы этому компьютеру. Если он ваш, ответьте yes.',
-        'The terminal will ask whether you trust this computer. If it is yours, answer yes.',
-        'Терминал бұл компьютерге сенетініңізді сұрайды. Ол сіздікі болса, yes деп жауап беріңіз.',
+        'Перед первым подключением нужно убедиться, что это действительно он.',
+        'Before the first connection we need to make sure that it is the right one.',
+        'Алғаш қосылмас бұрын, бұл шынымен сол екеніне көз жеткізу керек.',
       ],
     },
     notLinux: {
@@ -197,9 +200,9 @@ export const words = {
         '{host} ішіне дыбыс орнатамыз',
       ],
       text: [
-        'Откроется терминал и спросит пароль от {host}. Это разрешение на установку, нам он не виден.',
-        'A terminal will open and ask for the {host} password. That allows the installation; we do not see it.',
-        'Терминал ашылып, {host} құпиясөзін сұрайды. Бұл орнатуға рұқсат, біз оны көрмейміз.',
+        'Введите пароль, с которым вы входите в {host}. Micferry всё поставит сам, пароль не сохраняется.',
+        'Enter the password you use on {host}. Micferry installs everything itself and does not keep the password.',
+        '{host} ішіне кіретін құпиясөзді енгізіңіз. Micferry бәрін өзі орнатады, құпиясөз сақталмайды.',
       ],
     },
     agent: {
@@ -267,12 +270,100 @@ export const words = {
       'Терезені жабуға болады: Micferry сағат жанында қалады.',
     ],
   },
-  terminalFailed: [
-    'Не удалось открыть терминал. Откройте его сами и выполните: ssh {host}',
-    'The terminal could not be opened. Open it yourself and run: ssh {host}',
-    'Терминалды ашу мүмкін болмады. Оны өзіңіз ашып, орындаңыз: ssh {host}',
+  ask: {
+    newServer: {
+      title: ['Это ваш {host}?', 'Is this your {host}?', 'Бұл сіздің {host} ме?'],
+      text: [
+        'Если вы подключаетесь к своему компьютеру дома, смело продолжайте. Для чужого сервера сверьте отпечаток с его владельцем.',
+        'If this is your own computer at home, go ahead. For somebody else’s server compare the fingerprint with its owner.',
+        'Бұл үйдегі өз компьютеріңіз болса, жалғастыра беріңіз. Бөтен сервер болса, саусақ ізін иесімен салыстырыңыз.',
+      ],
+    },
+    passphrase: {
+      title: ['Введите пароль от ключа', 'Enter your key passphrase', 'Кілт құпиясөзін енгізіңіз'],
+      text: [
+        'Ваш ключ для {host} защищён паролем. Он нужен один раз и не сохраняется.',
+        'Your key for {host} has a passphrase. It is needed once and is not kept.',
+        '{host} кілтіңіз құпиясөзбен қорғалған. Ол бір рет керек, сақталмайды.',
+      ],
+    },
+    password: {
+      title: [
+        'Введите пароль от {host}',
+        'Enter your {host} password',
+        '{host} құпиясөзін енгізіңіз',
+      ],
+      text: [
+        'Тот, с которым вы входите на этот компьютер. Он нужен один раз и не сохраняется.',
+        'The one you use to log in to that computer. It is needed once and is not kept.',
+        'Сол компьютерге кіретін құпиясөзіңіз. Ол бір рет керек, сақталмайды.',
+      ],
+    },
+    other: {
+      title: ['{host} спрашивает', '{host} is asking', '{host} сұрап тұр'],
+      text: [
+        'Ответьте на вопрос этого компьютера.',
+        'Answer the question of that computer.',
+        'Сол компьютердің сұрағына жауап беріңіз.',
+      ],
+    },
+  } satisfies Record<AskKind, { title: Text; text: Text }>,
+  busy: {
+    login: {
+      title: ['Входим на {host}', 'Logging in to {host}', '{host} ішіне кіріп жатырмыз'],
+      text: ['Это займёт несколько секунд.', 'This takes a few seconds.', 'Бірнеше секунд алады.'],
+    },
+    install: {
+      title: ['Устанавливаем звук', 'Installing sound', 'Дыбыс орнатылуда'],
+      text: [
+        'Обычно хватает минуты. Окно можно свернуть.',
+        'A minute is usually enough. You can minimize the window.',
+        'Әдетте бір минут жеткілікті. Терезені жинап қоюға болады.',
+      ],
+    },
+  },
+  password: ['Пароль', 'Password', 'Құпиясөз'],
+  answer: ['Ответ', 'Answer', 'Жауап'],
+  fingerprint: ['Отпечаток', 'Fingerprint', 'Саусақ ізі'],
+  ownKey: [
+    'Чтобы больше не спрашивать пароль, Micferry добавит на {host} свой отдельный ключ. Ваши ключи и настройки SSH не меняются. Ключ удалится вместе с Micferry.',
+    'To avoid asking again, Micferry adds its own separate key on {host}. Your keys and SSH settings stay as they are. The key is removed together with Micferry.',
+    'Құпиясөзді қайта сұрамау үшін Micferry {host} ішіне өзінің бөлек кілтін қосады. Сіздің кілттеріңіз бен SSH баптауларыңыз өзгермейді. Кілт Micferry-мен бірге жойылады.',
   ],
+  fault: {
+    denied: [
+      '{host} не принял вход. Возможно, он не разрешает входить по паролю.',
+      '{host} refused the login. It may not allow passwords at all.',
+      '{host} кіруге рұқсат бермеді. Ол құпиясөзбен кіруге мүлде рұқсат бермеуі мүмкін.',
+    ],
+    notLinux: [
+      'Это Windows, а не Linux внутри него.',
+      'This is Windows, not the Linux inside it.',
+      'Бұл Windows, оның ішіндегі Linux емес.',
+    ],
+    connect: [
+      'Связь прервалась. Попробуйте ещё раз.',
+      'The connection broke. Try again.',
+      'Байланыс үзілді. Қайталап көріңіз.',
+    ],
+    wrongPassword: [
+      'Пароль не подошёл. Попробуйте ещё раз.',
+      'The password is wrong. Try again.',
+      'Құпиясөз қате. Қайталап көріңіз.',
+    ],
+    notAdmin: [
+      'С вашим именем на {host} нельзя ставить программы. Попросите его владельца выполнить команду ниже.',
+      'You may not install programs on {host}. Ask its owner to run the command below.',
+      '{host} ішінде бағдарлама орнатуға құқығыңыз жоқ. Төмендегі команданы иесінен орындауын сұраңыз.',
+    ],
+    failed: [
+      'Установка не удалась: {detail}',
+      'The installation failed: {detail}',
+      'Орнату сәтсіз аяқталды: {detail}',
+    ],
+    local: ['Не получилось: {detail}', 'It did not work: {detail}', 'Болмады: {detail}'],
+  } satisfies Record<Fault['kind'], Text>,
 } as const;
 
-/** Problems that are solved by answering a question in a terminal. */
-export const inTerminal: ProblemKind[] = ['denied', 'hostKeyUnknown', 'missingPackages'];
+/** Problems that are solved by logging in once. */
+export const needsLogin: ProblemKind[] = ['denied', 'hostKeyUnknown'];

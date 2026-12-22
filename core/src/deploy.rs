@@ -92,23 +92,25 @@ impl Agents {
 pub const REMOVE_SCRIPT: &str = "a=\"$HOME/.local/share/micferry/bin/micferry-agent\"; \
      if [ -x \"$a\" ]; then \"$a\" remove; else echo \"Micferry is not installed here\"; fi";
 
-/// What the user runs on the server to install missing packages. The names
-/// come from the server and end up in a local terminal, so anything that is
+/// Package names for a shell. They come from the server, so anything that is
 /// not a plain package name is refused.
-///
-/// `--no-remove`: on a Linux desktop PulseAudio could push out PipeWire.
-pub fn install_command(packages: &[String]) -> Option<String> {
+pub(crate) fn plain_packages(packages: &[String]) -> Option<String> {
     let plain = |p: &String| {
         p.starts_with(|c: char| c.is_ascii_alphanumeric())
             && p.chars()
                 .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
     };
-    (!packages.is_empty() && packages.iter().all(plain)).then(|| {
-        format!(
-            "sudo apt-get update && sudo apt-get install --no-remove {}",
-            packages.join(" ")
-        )
-    })
+    (!packages.is_empty() && packages.iter().all(plain)).then(|| packages.join(" "))
+}
+
+/// The command that installs missing packages, for people to read or run.
+///
+/// `--no-remove`: on a Linux desktop PulseAudio could push out PipeWire.
+pub fn install_command(packages: &[String]) -> Option<String> {
+    let packages = plain_packages(packages)?;
+    Some(format!(
+        "sudo apt-get update && sudo apt-get install --no-remove {packages}"
+    ))
 }
 
 #[cfg(test)]
@@ -116,7 +118,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_plain_package_names_reach_a_terminal() {
+    fn only_plain_package_names_reach_a_shell() {
         let list = |p: &[&str]| p.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let good = install_command(&list(&["pulseaudio", "libasound2-plugins"])).unwrap();
         assert!(good.ends_with("--no-remove pulseaudio libasound2-plugins"));

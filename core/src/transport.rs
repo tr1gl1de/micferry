@@ -1,5 +1,6 @@
 //! Ways to run a program on the machine where Claude Code lives.
 
+use std::path::PathBuf;
 use std::process::Command;
 
 /// Runs a POSIX shell script on the other side, wired to our stdin and stdout.
@@ -15,6 +16,8 @@ pub trait Transport: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct SshTransport {
     alias: String,
+    /// Micferry's own key. The user's keys stay in use as well.
+    key: Option<PathBuf>,
 }
 
 impl SshTransport {
@@ -27,13 +30,36 @@ impl SshTransport {
         }
         Ok(Self {
             alias: alias.into(),
+            key: None,
         })
+    }
+
+    /// Also offers this key, if the file exists.
+    pub fn with_key(mut self, key: PathBuf) -> Self {
+        self.key = key.is_file().then_some(key);
+        self
+    }
+
+    /// Like `command`, but ssh may ask questions through `SSH_ASKPASS`.
+    pub(crate) fn asking_command(&self, script: &str) -> Command {
+        self.build("BatchMode=no", script)
+    }
+
+    fn build(&self, mode: &str, script: &str) -> Command {
+        let mut cmd = Command::new("ssh");
+        for option in std::iter::once(mode).chain(SSH_OPTIONS) {
+            cmd.args(["-o", option]);
+        }
+        if let Some(key) = &self.key {
+            cmd.arg("-i").arg(key);
+        }
+        cmd.arg("--").arg(&self.alias).arg(sh(script));
+        cmd
     }
 }
 
 /// Only what would break a background audio stream is overridden.
-const SSH_OPTIONS: [&str; 8] = [
-    "BatchMode=yes",
+const SSH_OPTIONS: [&str; 7] = [
     "RemoteCommand=none",
     "RequestTTY=no",
     "ClearAllForwardings=yes",
@@ -47,12 +73,7 @@ const SSH_OPTIONS: [&str; 8] = [
 
 impl Transport for SshTransport {
     fn command(&self, script: &str) -> Command {
-        let mut cmd = Command::new("ssh");
-        for option in SSH_OPTIONS {
-            cmd.args(["-o", option]);
-        }
-        cmd.arg("--").arg(&self.alias).arg(sh(script));
-        cmd
+        self.build("BatchMode=yes", script)
     }
 
     fn interactive(&self, script: &str) -> String {

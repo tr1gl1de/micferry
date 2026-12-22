@@ -24,7 +24,7 @@ export interface Snapshot {
   view: {
     phase: Phase;
     command: string;
-    problem: { kind: ProblemKind; detail: string } | null;
+    problem: { kind: ProblemKind; detail: string; packages: string[] } | null;
     micProblem: string | null;
     micSilent: boolean;
     testing: boolean;
@@ -38,6 +38,16 @@ export interface Snapshot {
   };
   system: 'mac' | 'windows';
   version: string;
+  ask: { kind: AskKind; detail: string; again: boolean } | null;
+  busy: 'login' | 'install' | null;
+}
+
+export type AskKind = 'newServer' | 'passphrase' | 'password' | 'other';
+
+/** The same as `Fault` in src-tauri/src/desktop.rs. */
+export interface Fault {
+  kind: 'denied' | 'notLinux' | 'connect' | 'wrongPassword' | 'notAdmin' | 'failed' | 'local';
+  detail: string;
 }
 
 export interface Mic {
@@ -46,11 +56,7 @@ export interface Mic {
 }
 
 export interface Backend {
-  watch(news: {
-    snapshot: (s: Snapshot) => void;
-    level: (l: number) => void;
-    terminalFailed: (why: string) => void;
-  }): Promise<void>;
+  watch(news: { snapshot: (s: Snapshot) => void; level: (l: number) => void }): Promise<void>;
   computers(): Promise<string[]>;
   microphones(): Promise<Mic[]>;
   connect(host: string): Promise<void>;
@@ -60,7 +66,10 @@ export interface Backend {
   setAlwaysOn(on: boolean): Promise<void>;
   setLanguage(language: Lang): Promise<void>;
   testMicrophone(on: boolean): Promise<void>;
-  openTerminal(): Promise<void>;
+  /** Rejects with a `Fault`, and so does `install`. */
+  logIn(): Promise<void>;
+  answer(text: string | null): Promise<void>;
+  install(password: string): Promise<void>;
   openMicrophoneSettings(): Promise<void>;
   removeFromComputer(): Promise<void>;
 }
@@ -69,7 +78,6 @@ const real: Backend = {
   async watch(news) {
     await listen<Snapshot>('snapshot', (e) => news.snapshot(e.payload));
     await listen<number>('level', (e) => news.level(e.payload));
-    await listen<string>('terminal-failed', (e) => news.terminalFailed(e.payload));
     news.snapshot(await invoke<Snapshot>('snapshot'));
   },
   computers: () => invoke('computers'),
@@ -81,7 +89,9 @@ const real: Backend = {
   setAlwaysOn: (on) => invoke('set_always_on', { on }),
   setLanguage: (language) => invoke('set_language', { language }),
   testMicrophone: (on) => invoke('test_microphone', { on }),
-  openTerminal: () => invoke('open_terminal'),
+  logIn: () => invoke('log_in'),
+  answer: (text) => invoke('answer', { text }),
+  install: (password) => invoke('install', { password }),
   openMicrophoneSettings: () => invoke('open_microphone_settings'),
   removeFromComputer: () => invoke('remove_from_computer'),
 };

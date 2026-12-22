@@ -1,13 +1,15 @@
 //! The window, its commands and the life of the program.
 
 use crate::settings::{Settings, Store};
-use crate::tray::{Tray, say};
+use crate::tray::Tray;
 use micferry_core::audio::{Microphone, list_microphones};
 use micferry_core::deploy::{Agents, REMOVE_SCRIPT};
-use micferry_core::engine::{Change, Engine, Phase, Problem, ProblemKind, View};
-use micferry_core::transport::{SshTransport, Transport};
-use micferry_core::{hosts, terminal};
+use micferry_core::engine::{Change, Engine, Phase, View};
+use micferry_core::hosts;
+use micferry_core::login::{self, InstallError, LoginError, Question};
+use micferry_core::transport::{ConnectError, SshTransport, Transport};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -23,6 +25,19 @@ pub struct Snapshot {
     settings: Settings,
     system: &'static str,
     version: &'static str,
+    /// A question from ssh that waits for the user.
+    ask: Option<Ask>,
+    /// `login` or `install` while it is going on.
+    busy: Option<&'static str>,
+}
+
+#[derive(Clone, Serialize)]
+struct Ask {
+    kind: &'static str,
+    /// The fingerprint, or the question itself if we do not know it.
+    detail: String,
+    /// The previous answer was wrong.
+    again: bool,
 }
 
 #[derive(Serialize)]
@@ -39,10 +54,25 @@ pub struct App {
     store: Arc<Store>,
     agents: Result<Arc<Agents>, String>,
     news: Mutex<Sender<News>>,
+    /// Micferry's own SSH key, made when a login needs a password.
+    key: PathBuf,
+    asking: Mutex<Option<(Ask, Sender<Option<String>>)>>,
+    busy: Mutex<Option<&'static str>>,
+}
+
+/// Ends the work shown as `Snapshot::busy`.
+struct Busy<'a>(&'a App);
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        *self.0.busy.lock().unwrap() = None;
+        self.0.asking.lock().unwrap().take();
+        self.0.changed();
+    }
 }
 
 impl App {
-    fn new(store: Store, news: Sender<News>) -> Self {
+    fn new(store: Store, key: PathBuf, news: Sender<News>) -> Self {
         let store = Arc::new(store);
         let settings = store.clone();
         let changes = Mutex::new(news.clone());
@@ -61,6 +91,9 @@ impl App {
             store,
             agents: Agents::load().map(Arc::new),
             news: Mutex::new(news),
+            key,
+            asking: Mutex::default(),
+            busy: Mutex::default(),
         }
     }
 
@@ -70,21 +103,61 @@ impl App {
             settings: self.store.get(),
             system: if cfg!(windows) { "windows" } else { "mac" },
             version: env!("CARGO_PKG_VERSION"),
+            ask: self.asking.lock().unwrap().as_ref().map(|a| a.0.clone()),
+            busy: *self.busy.lock().unwrap(),
         }
+    }
+
+    fn changed(&self) {
+        let _ = self.news.lock().unwrap().send(None);
+    }
+
+    fn busy(&self, work: &'static str) -> Option<Busy<'_>> {
+        let mut busy = self.busy.lock().unwrap();
+        if busy.is_some() {
+            return None;
+        }
+        *busy = Some(work);
+        drop(busy);
+        self.changed();
+        Some(Busy(self))
+    }
+
+    /// Shows a question in the window and waits for the answer.
+    fn ask(&self, question: Question, again: bool) -> Option<String> {
+        let (kind, detail) = match question {
+            Question::NewServer { fingerprint } => ("newServer", fingerprint),
+            Question::Passphrase => ("passphrase", String::new()),
+            Question::Password => ("password", String::new()),
+            Question::Other(text) => ("other", text),
+        };
+        let ask = Ask {
+            kind,
+            detail,
+            again,
+        };
+        let (reply, answer) = channel();
+        *self.asking.lock().unwrap() = Some((ask, reply));
+        self.changed();
+        answer.recv().ok().flatten()
+    }
+
+    fn transport(&self) -> Result<SshTransport, String> {
+        let host = self.store.get().host.ok_or("no computer has been chosen")?;
+        Ok(SshTransport::new(&host)?.with_key(self.key.clone()))
     }
 
     fn edit(&self, change: impl FnOnce(&mut Settings)) {
         self.store.edit(change);
-        let _ = self.news.lock().unwrap().send(None);
+        self.changed();
     }
 
     /// Connects to the remembered computer.
     fn start(&self) -> Result<(), String> {
-        let settings = self.store.get();
-        let host = settings.host.ok_or("no computer has been chosen")?;
-        let transport = Arc::new(SshTransport::new(&host)?);
+        let transport = Arc::new(self.transport()?);
         let agents = self.agents.clone()?;
-        self.engine.connect(transport, agents, settings.always_on);
+        self.engine
+            .connect(transport, agents, self.store.get().always_on);
         self.edit(|s| s.enabled = true);
         Ok(())
     }
@@ -178,41 +251,73 @@ fn test_microphone(app: State<App>, on: bool) {
     }
 }
 
-/// Opens a terminal for what only the user can do, then tries again.
+/// Why something the user asked for did not work out.
+#[derive(Serialize)]
+struct Fault {
+    kind: &'static str,
+    detail: String,
+}
+
+impl Fault {
+    fn new(kind: &'static str, detail: impl ToString) -> Self {
+        let detail = detail.to_string();
+        Self { kind, detail }
+    }
+
+    fn connect(why: &ConnectError) -> Self {
+        let kind = match why {
+            ConnectError::Denied => "denied",
+            ConnectError::NotLinux => "notLinux",
+            _ => "connect",
+        };
+        Self::new(kind, format!("{why:?}"))
+    }
+}
+
+/// Logs in with the answers from the window, then connects.
 #[tauri::command(async)]
-fn open_terminal(handle: AppHandle, app: State<App>) -> Result<(), String> {
-    let settings = app.store.get();
-    let host = settings.host.ok_or("no computer has been chosen")?;
-    let script = match app.engine.view().problem {
-        Some(Problem {
-            kind: ProblemKind::MissingPackages,
-            detail,
-        }) => Some(detail),
-        _ => None,
-    };
-    let language = settings.language.unwrap_or_default();
-    std::thread::spawn(move || {
-        let farewell = say(
-            &language,
-            [
-                "Можно закрыть это окно и вернуться в Micferry.",
-                "You can close this window and return to Micferry.",
-                "Бұл терезені жауып, Micferry-ге оралыңыз.",
-            ],
-        );
-        let finished = terminal::run(&host, script.as_deref(), farewell);
-        let app = handle.state::<App>();
-        match finished {
-            Ok(true) if app.engine.view().phase == Phase::Problem => {
-                let _ = app.start();
-            }
-            Ok(_) => {}
-            Err(why) => {
-                let _ = handle.emit("terminal-failed", why.to_string());
-            }
-        }
+fn log_in(app: State<App>) -> Result<(), Fault> {
+    let local = |why: String| Fault::new("local", why);
+    let _busy = app.busy("login").ok_or_else(|| local("busy".into()))?;
+    let me = std::env::current_exe().map_err(|e| local(e.to_string()))?;
+    let transport = app.transport().map_err(local)?;
+    let done = login::log_in(&transport, &me, &app.key, &|question, again| {
+        app.ask(question, again)
     });
-    Ok(())
+    match done {
+        Ok(()) => app.start().map_err(local),
+        Err(LoginError::Cancelled) => Ok(()),
+        Err(LoginError::Connect(why)) => Err(Fault::connect(&why)),
+        Err(LoginError::Local(why)) => Err(local(why)),
+    }
+}
+
+/// The user's answer to `Snapshot::ask`; nothing means a refusal.
+#[tauri::command(async)]
+fn answer(app: State<App>, text: Option<String>) {
+    let asking = app.asking.lock().unwrap().take();
+    if let Some((_, reply)) = asking {
+        let _ = reply.send(text);
+    }
+    app.changed();
+}
+
+/// Installs what the server lacks, then connects.
+#[tauri::command(async)]
+fn install(app: State<App>, password: String) -> Result<(), Fault> {
+    let local = |why: String| Fault::new("local", why);
+    let Some(problem) = app.engine.view().problem else {
+        return Ok(());
+    };
+    let _busy = app.busy("install").ok_or_else(|| local("busy".into()))?;
+    let transport = app.transport().map_err(local)?;
+    login::install(&transport, &problem.packages, &password).map_err(|why| match why {
+        InstallError::WrongPassword => Fault::new("wrongPassword", ""),
+        InstallError::NotAdmin => Fault::new("notAdmin", ""),
+        InstallError::Connect(why) => Fault::connect(&why),
+        InstallError::Failed(why) => Fault::new("failed", why),
+    })?;
+    app.start().map_err(local)
 }
 
 #[tauri::command(async)]
@@ -232,17 +337,16 @@ fn open_microphone_settings() -> Result<(), String> {
 /// Removes from the server everything Micferry added there, and forgets it.
 #[tauri::command(async)]
 fn remove_from_computer(app: State<App>) -> Result<(), String> {
-    let host = app.store.get().host.ok_or("no computer has been chosen")?;
+    let transport = app.transport()?;
     app.stop();
     app.engine.shutdown();
-    let mut command = SshTransport::new(&host)?.command(REMOVE_SCRIPT);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    let output = command
+    // The key goes last: without it there may be no way in.
+    let script = match login::forget_key_script(&app.key) {
+        Some(forget) => format!("{REMOVE_SCRIPT}; {forget}"),
+        None => REMOVE_SCRIPT.into(),
+    };
+    let mut command = transport.command(&script);
+    let output = login::quiet(&mut command)
         .stdin(Stdio::null())
         .output()
         .map_err(|e| e.to_string())?;
@@ -356,7 +460,9 @@ pub fn run() {
             set_always_on,
             set_language,
             test_microphone,
-            open_terminal,
+            log_in,
+            answer,
+            install,
             open_microphone_settings,
             remove_from_computer,
         ])
@@ -369,7 +475,8 @@ pub fn run() {
         .setup(|app| {
             let (news, receiver) = channel();
             let file = app.path().app_config_dir()?.join("settings.json");
-            app.manage(App::new(Store::open(file), news.clone()));
+            let key = file.with_file_name("key");
+            app.manage(App::new(Store::open(file), key, news.clone()));
             let tray = Tray::new(app.handle())?;
             let _ = news.send(None);
             let handle = app.handle().clone();

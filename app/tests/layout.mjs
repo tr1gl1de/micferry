@@ -95,15 +95,25 @@ async function theApp() {
     ['silent', { phase: 'recording', micSilent: true }],
     ...kinds.map((kind) => [
       kind,
-      { phase: 'problem', problem: { kind, detail: kind === 'missingPackages' ? install : '' } },
+      {
+        phase: 'problem',
+        problem: { kind, detail: kind === 'missingPackages' ? install : '', packages: [] },
+      },
     ]),
   ];
+  for (const kind of ['newServer', 'passphrase', 'password', 'other']) {
+    const detail = kind === 'newServer' ? `SHA256:${'Example'.repeat(6)}1` : 'Verification code:';
+    const ask = { kind, detail, again: true };
+    states.push([`ask-${kind}`, { phase: 'problem' }, host, { ask }]);
+  }
+  for (const busy of ['login', 'install']) states.push([busy, {}, host, { busy }]);
   for (const language of ['ru', 'en', 'kk'])
-    for (const [name, view, to = host] of states) {
+    for (const [name, view, to = host, more] of states) {
       await app.evaluate((detail) => window.dispatchEvent(new CustomEvent('demo', { detail })), {
         view,
         settings: { host: to, language, mic: 'USB Microphone' },
         level: 0.08,
+        ...more,
       });
       await app.waitForTimeout(30);
       const found = await app.evaluate(() => {

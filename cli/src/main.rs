@@ -3,9 +3,11 @@
 use clap::Parser;
 use micferry_core::audio::{AudioSource, MicInfo, Tone};
 use micferry_core::deploy::{Agents, REMOVE_SCRIPT, install_command};
+use micferry_core::login::{self, InstallError, LoginError, Question};
 use micferry_core::session::{Options, Session, Status, Stopped};
 use micferry_core::transport::{ConnectError, SshTransport, Transport};
 use std::io::{IsTerminal, Write};
+use std::path::PathBuf;
 use std::process::{ExitCode, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -44,6 +46,20 @@ struct Args {
     /// Remove everything Micferry installed on the server
     #[arg(long, requires = "host", conflicts_with_all = ["test_mic", "list_mics"])]
     remove: bool,
+
+    /// Micferry's own SSH key, used if the file exists
+    #[arg(long, value_name = "FILE", requires = "host")]
+    key: Option<PathBuf>,
+
+    /// Log in once and leave the key from --key on the server. Reads answers,
+    /// one per line, from the standard input
+    #[arg(long, requires_all = ["host", "key"], conflicts_with_all = ["remove", "install"])]
+    login: bool,
+
+    /// Install packages on the server. Reads the sudo password from the
+    /// standard input
+    #[arg(long, value_name = "PACKAGE", num_args = 1.., requires = "host")]
+    install: Vec<String>,
 }
 
 /// Test builds also carry the commit they were made from.
@@ -56,6 +72,9 @@ fn version() -> String {
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = login::answer_ssh() {
+        return code;
+    }
     match run(&Args::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
@@ -83,7 +102,16 @@ fn run(args: &Args) -> Result<(), String> {
     }
 
     let host = args.host.as_deref().expect("required by clap");
-    let transport = SshTransport::new(host)?;
+    let mut transport = SshTransport::new(host)?;
+    if let Some(key) = &args.key {
+        transport = transport.with_key(key.clone());
+    }
+    if args.login {
+        return log_in(&transport, args.key.as_ref().expect("required by clap"));
+    }
+    if !args.install.is_empty() {
+        return install(host, &transport, &args.install);
+    }
     if args.remove {
         return remove(host, &transport);
     }
@@ -193,6 +221,49 @@ fn test_mic(source: &mut dyn AudioSource, stop: &AtomicBool) -> Result<(), Strin
     }
     source.stop();
     screen.clear();
+    Ok(())
+}
+
+fn read_answer() -> Option<String> {
+    let mut line = String::new();
+    let read = std::io::stdin().read_line(&mut line);
+    (read.ok()? > 0).then(|| line.trim_end_matches(['\r', '\n']).to_owned())
+}
+
+fn log_in(transport: &SshTransport, key: &std::path::Path) -> Result<(), String> {
+    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let done = login::log_in(transport, &me, key, &|question, again| {
+        if again {
+            println!("Wrong, once more.");
+        }
+        match question {
+            Question::NewServer { fingerprint } => {
+                println!("New server, fingerprint {fingerprint}. Type yes if it is right:");
+            }
+            Question::Passphrase => println!("Passphrase of your key:"),
+            Question::Password => println!("Password on the server:"),
+            Question::Other(text) => println!("{text}"),
+        }
+        read_answer()
+    });
+    match done {
+        Ok(()) => println!("Logged in."),
+        Err(LoginError::Cancelled) => return Err("Cancelled.".into()),
+        Err(LoginError::Connect(why)) => return Err(advice("", &why)),
+        Err(LoginError::Local(why)) => return Err(why),
+    }
+    Ok(())
+}
+
+fn install(host: &str, transport: &dyn Transport, packages: &[String]) -> Result<(), String> {
+    let password = read_answer().unwrap_or_default();
+    login::install(transport, packages, &password).map_err(|why| match why {
+        InstallError::WrongPassword => "The password is wrong.".into(),
+        InstallError::NotAdmin => "This user may not install programs.".into(),
+        InstallError::Connect(why) => advice(host, &why),
+        InstallError::Failed(why) => format!("Installation failed: {why}"),
+    })?;
+    println!("Installed.");
     Ok(())
 }
 

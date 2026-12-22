@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { backend, type Mic, type Snapshot } from './lib/backend';
+  import { backend, type Fault, type Mic, type Snapshot } from './lib/backend';
   import { languages, say, ui, type Lang, type Text } from './lib/i18n';
   import Porthole from './lib/Porthole.svelte';
   import type { MicState } from './lib/screens';
-  import { inTerminal, words } from './lib/words';
+  import { needsLogin, words } from './lib/words';
 
   let now = $state<Snapshot>();
   let loudness = $state(0);
@@ -15,7 +15,8 @@
   let picked = $state('');
   let typed = $state('');
   let failure = $state<Text | string>();
-  let terminalFailed = $state(false);
+  /** A password or another answer. Forgotten as soon as it is sent. */
+  let secret = $state('');
   let copied = $state(false);
   let removing = $state(false);
   let dark = $state(false);
@@ -36,18 +37,28 @@
     !!problem && problem.kind !== 'missingPackages' && problem.kind !== 'hostKeyUnknown',
   );
 
+  const ask = $derived(now?.ask);
+  const busy = $derived(now?.busy);
+  /** This screen waits for a password or another answer. */
+  const asks = $derived(
+    !chooses && (ask ? ask.kind !== 'newServer' : !busy && problem?.kind === 'missingPackages'),
+  );
+
   const shown = $derived.by(() => {
     if (chooses)
       return {
         title: words.choose.title,
         text: computers.length ? words.choose.found : words.choose.none,
       };
+    if (ask) return words.ask[ask.kind];
+    if (busy) return words.busy[busy];
     if (micFails) return words.mic.silent;
     if (view?.testing) return words.mic.testing;
     if (problem) return words.problem[problem.kind];
     return words.phase[phase === 'problem' ? 'off' : phase];
   });
   const porthole = $derived.by<MicState>(() => {
+    if (ask || busy) return 'connecting';
     if (micFails) return 'error';
     if (view?.testing) return 'ready';
     switch (phase) {
@@ -86,7 +97,6 @@
         if (first) void loadComputers();
       },
       level: (l) => (loudness = l),
-      terminalFailed: () => (terminalFailed = true),
     });
     void loadMics();
     // Microphones come and go while the window is out of sight.
@@ -122,10 +132,12 @@
     // Another screen: screen readers should notice it.
     void shown.title;
     untrack(() => {
-      terminalFailed = false;
+      secret = '';
       removing = false;
     });
-    void tick().then(() => title?.focus({ preventScroll: true }));
+    void tick().then(() => {
+      if (!untrack(() => asks)) title?.focus({ preventScroll: true });
+    });
   });
 
   async function change() {
@@ -156,6 +168,26 @@
     }
   }
 
+  /** For work that fails with a `Fault`. */
+  async function work(action: Promise<void>) {
+    failure = undefined;
+    try {
+      await action;
+    } catch (e) {
+      const fault = e as Fault;
+      failure = t(words.fault[fault.kind] ?? words.fault.local).replace('{detail}', fault.detail);
+    }
+  }
+
+  function send(e: Event) {
+    e.preventDefault();
+    const value = secret;
+    secret = '';
+    if (!value) return;
+    if (ask) void backend.answer(value);
+    else void work(backend.install(value));
+  }
+
   async function copy(value: string) {
     await navigator.clipboard.writeText(value).catch(() => {});
     copied = true;
@@ -174,7 +206,9 @@
       {#if !chooses}
         <div class="computer">
           <span>{host}</span>
-          <button type="button" class="plain" onclick={change}>{t(words.buttons.change)}</button>
+          <button type="button" class="plain" disabled={!!busy} onclick={change}>
+            {t(words.buttons.change)}
+          </button>
         </div>
       {/if}
       <header>
@@ -227,13 +261,22 @@
       {:else}
         <Porthole state={porthole} {lang} quiet loudness={height} />
 
-        {#if problem?.kind === 'missingPackages'}
-          {@render code(words.willRun, problem.detail)}
+        {#if ask?.kind === 'newServer'}
+          {@render code(words.fingerprint, ask.detail)}
+        {:else if asks}
+          <form id="answer" onsubmit={send}>
+            <label class="field">
+              {ask?.kind === 'other' ? ask.detail : t(words.password)}
+              <!-- svelte-ignore a11y_autofocus -->
+              <input type="password" autocomplete="off" autofocus bind:value={secret} />
+              {#if ask?.again}<small class="bad">{t(words.fault.wrongPassword)}</small>{/if}
+            </label>
+          </form>
         {:else if view.command && phase === 'ready' && !view.testing && !micFails}
           {@render code(words.command, view.command)}
         {/if}
 
-        {#if !problem}<div class="field">
+        {#if !problem && !ask && !busy}<div class="field">
             <label for="mic">{t(words.mic.label)}</label>
             <div class="row">
               <select
@@ -264,11 +307,13 @@
             </div>
           </div>{/if}
 
-        {#if terminalFailed}<p class="note">{t(words.terminalFailed)}</p>{/if}
-
         <details>
-          <summary>{t(technical ? ui.details : words.more)}</summary>
+          <summary>{t(technical || problem || ask ? ui.details : words.more)}</summary>
           {#if technical}<pre>{technical}</pre>{/if}
+          {#if problem?.kind === 'missingPackages'}
+            {@render code(words.willRun, problem.detail)}
+          {/if}
+          {#if ask || problem?.kind === 'denied'}<p>{t(words.ownKey)}</p>{/if}
           <label class="check">
             <input
               type="checkbox"
@@ -317,16 +362,31 @@
         <button type="submit" form="choose" class="main">{t(words.buttons.connect)}</button>
       {:else}
         <span class="gap"></span>
-        {#if micFails}
+        {#if ask}
+          <button type="button" class="plain" onclick={() => backend.answer(null)}>
+            {t(words.buttons.cancel)}
+          </button>
+          {#if ask.kind === 'newServer'}
+            <button type="button" class="main" onclick={() => backend.answer('yes')}>
+              {t(words.buttons.trust)}
+            </button>
+          {:else}
+            <button type="submit" form="answer" class="main">{t(words.buttons.next)}</button>
+          {/if}
+        {:else if busy}
+          <!-- Nothing to press until it ends. -->
+        {:else if problem?.kind === 'missingPackages'}
+          <button type="submit" form="answer" class="main">{t(words.buttons.install)}</button>
+        {:else if micFails}
           <button type="button" class="main" onclick={() => backend.openMicrophoneSettings()}>
             {t(words.buttons.settings)}
           </button>
-        {:else if problem && inTerminal.includes(problem.kind)}
+        {:else if problem && needsLogin.includes(problem.kind)}
           <button type="button" class="plain" onclick={() => attempt(backend.turnOn())}>
             {t(words.buttons.retry)}
           </button>
-          <button type="button" class="main" onclick={() => attempt(backend.openTerminal())}>
-            {t(words.buttons.terminal)}
+          <button type="button" class="main" onclick={() => work(backend.logIn())}>
+            {t(problem.kind === 'denied' ? words.buttons.login : words.buttons.next)}
           </button>
         {:else if problem}
           <button type="button" class="main" onclick={() => attempt(backend.turnOn())}>

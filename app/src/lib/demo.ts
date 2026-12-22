@@ -14,6 +14,8 @@ const start: Snapshot = {
   settings: { host: null, enabled: false, mic: null, alwaysOn: false, language: null },
   system: 'mac',
   version: '0.0.0',
+  ask: null,
+  busy: null,
 };
 const mics: Mic[] = [
   { name: 'MacBook Air Microphone', default: true },
@@ -42,13 +44,22 @@ export const demo: Backend = {
     news = to;
     // Tests put any state on the screen with this event.
     window.addEventListener('demo', (e) => {
-      const { view, settings, computers, level } = (e as CustomEvent).detail;
+      const {
+        view,
+        settings,
+        computers,
+        level,
+        ask = null,
+        busy = null,
+      } = (e as CustomEvent).detail;
       if (computers) list = computers;
       if (view || settings) {
         now = {
           ...start,
           view: { ...start.view, ...view },
           settings: { ...start.settings, ...settings },
+          ask,
+          busy,
         };
         to.snapshot(now);
       }
@@ -65,7 +76,9 @@ export const demo: Backend = {
   setAlwaysOn: async (alwaysOn) => change({}, { alwaysOn }),
   setLanguage: async (language) => change({}, { language }),
   testMicrophone: async (testing) => change({ testing }),
-  openTerminal: async () => {},
+  logIn: async () => on(),
+  answer: async () => {},
+  install: async () => on(),
   openMicrophoneSettings: async () => {},
   removeFromComputer: async () => change(start.view, { host: null, enabled: false }),
 };

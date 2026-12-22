@@ -8,7 +8,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{AppHandle, Manager, Wry};
 
 /// Picks the text for the language of the interface.
-pub fn say(language: &str, [ru, en, kk]: [&'static str; 3]) -> &'static str {
+fn say(language: &str, [ru, en, kk]: [&'static str; 3]) -> &'static str {
     match language {
         "ru" => ru,
         "kk" => kk,

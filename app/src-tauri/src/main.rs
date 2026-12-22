@@ -9,8 +9,13 @@ mod settings;
 mod tray;
 
 #[cfg(any(target_os = "macos", windows))]
-fn main() {
+fn main() -> std::process::ExitCode {
+    // ssh starts this program once more to ask for a password.
+    if let Some(code) = micferry_core::login::answer_ssh() {
+        return code;
+    }
     desktop::run();
+    std::process::ExitCode::SUCCESS
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]

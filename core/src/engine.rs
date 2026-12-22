@@ -47,6 +47,8 @@ pub struct Problem {
     pub kind: ProblemKind,
     /// Technical text, or the command that installs missing packages.
     pub detail: String,
+    /// What `login::install` has to install.
+    pub packages: Vec<String>,
 }
 
 impl From<&ConnectError> for Problem {
@@ -65,7 +67,11 @@ impl From<&ConnectError> for Problem {
             ConnectError::Lost(why) => why.clone(),
             _ => String::new(),
         };
-        Self { kind, detail }
+        Self {
+            kind,
+            detail,
+            packages: Vec::new(),
+        }
     }
 }
 
@@ -252,14 +258,24 @@ impl Engine {
     }
 
     fn on_stopped(&self, generation: u64, stopped: Stopped) {
-        let problem = |kind, detail: String| Some(Problem { kind, detail });
+        let problem = |kind, detail: String| {
+            Some(Problem {
+                kind,
+                detail,
+                packages: Vec::new(),
+            })
+        };
         let problem = match stopped {
             Stopped::ByUser => None,
             Stopped::Replaced => problem(ProblemKind::Replaced, String::new()),
             Stopped::Connect(why) => Some(Problem::from(&why)),
             Stopped::Agent(why) => problem(ProblemKind::Agent, why),
             Stopped::MissingPackages(packages) => match install_command(&packages) {
-                Some(command) => problem(ProblemKind::MissingPackages, command),
+                Some(detail) => Some(Problem {
+                    kind: ProblemKind::MissingPackages,
+                    detail,
+                    packages,
+                }),
                 None => problem(ProblemKind::Agent, "impossible package names".into()),
             },
         };

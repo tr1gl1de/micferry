@@ -1,0 +1,51 @@
+# Status
+
+**Now: stage 0, the console prototype. Waiting for a check with a live voice.**
+
+| Stage | State |
+| :-- | :-- |
+| 0. Repository and prototype | built, waits for the live check |
+| 1. Prototype on Windows | not started |
+| 2. Tray application, first beta | not started |
+| 3. Wizard mock-up | not started |
+| 4. Wizard | not started |
+| 5. Pairing codes and diagnostics | not started |
+| 6. Undo, autostart, translations | not started |
+| 7. Stable release | not started |
+
+## Checked automatically
+
+On every push, in CI on Ubuntu 22.04, 24.04, 26.04 and 24.04 on ARM, with real
+OpenSSH and PulseAudio and a synthetic tone:
+
+- the tone arrives with the right pitch and loudness, from the beginning and
+  without gaps;
+- the microphone is requested only while somebody records;
+- recording goes on after the connection breaks or hangs and after PulseAudio
+  is killed; the address of the sound server does not change;
+- the newest device wins, the other one is told about it;
+- missing packages and an unknown server are explained;
+- no processes are left after exit, `--remove` deletes everything.
+
+On macOS and Windows: the client builds, its unit tests pass and it starts.
+
+## Checked by hand
+
+- 2026-12-22, Ubuntu 24.04 in WSL2: the recording module of Claude Code
+  2.1.355, loaded on its own, records the test tone through this scheme.
+
+## Not checked yet
+
+- A real microphone, on macOS and on Windows.
+- `/voice` itself: whether speech is recognized and whether the beginning of a
+  phrase is kept.
+- A real network failure, sleep and wake.
+- Anything at all with Windows as the client.
+
+## Next
+
+1. The live check on a Mac (stage 0).
+2. Stage 1: WSLg first, then the `wsl.exe` transport and SSH from Windows.
+
+Left for the wizard: the list of SSH aliases (`Include`, patterns), shell
+aliases, a terminal window for passwords and unknown servers.

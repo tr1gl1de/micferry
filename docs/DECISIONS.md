@@ -1,0 +1,32 @@
+# Decisions
+
+Short notes on choices that are not obvious from the code. Newest last.
+
+1. **The agent is a static Rust binary** built with musl and embedded in the
+   client. A shell script would not depend on the processor, but it cannot
+   drop late sound or supervise processes reliably.
+2. **Frames from the client, lines from the agent.** Sound needs framing for
+   timestamps; events have to survive login scripts that print to stdout.
+3. **No probe before connecting.** One ssh command either starts the agent or
+   reports `need-agent`, so the usual connection takes a single login.
+4. **`ControlMaster=no`, but the user's `ControlPath` stays.** We may use a
+   shared connection, and the user's sessions never depend on ours.
+5. **PulseAudio lives 60 s after its last client.** That bridges short
+   failures without a permanent process on the server.
+6. **`norewinds=1` for the null sink, and `pacat` always running.** Otherwise
+   PulseAudio renders up to 2 s of silence ahead, and the first recording of a
+   session starts with a delay of the same length. Found by the end-to-end
+   test. Versions before 16 lack the option, so there is a fallback.
+7. **Own ALSA config without the system one.** Including
+   `/usr/share/alsa/alsa.conf` would let `~/.asoundrc` win.
+8. **Own resampler** (windowed sinc, about 100 lines). Libraries work in fixed
+   blocks and need more glue than this.
+9. **cpal is not compiled on Linux.** The agent does not need it, and there is
+   no Linux client yet. A Linux client needs only another `AudioSource`.
+10. **`apt-get install --no-remove`.** On a Linux desktop the `pulseaudio`
+    package conflicts with `pipewire-alsa`. The command must fail rather than
+    remove the user's sound system.
+11. **End-to-end tests use the real OpenSSH** with `sshd -i` as a
+    `ProxyCommand`: a real login, no open port, a temporary home directory.
+12. **Rust is pinned** in `rust-toolchain.toml`, so that a new linter does not
+    break CI by itself.

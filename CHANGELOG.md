@@ -1,0 +1,15 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com), and
+versions follow [SemVer](https://semver.org).
+
+## [Unreleased]
+
+### Added
+
+- Console prototype for macOS and Windows: `micferry --host <ssh alias>`.
+- Linux agent with a virtual microphone and the `claude-voice` command. The
+  client installs and updates it.
+- The microphone is on only while somebody records; `--always-on` changes that.
+- Reconnection after network failures and sleep.
+- `--list-mics`, `--mic`, `--test-mic`, `--tone` and `--remove`.

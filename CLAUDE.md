@@ -63,5 +63,6 @@ actionlint
 - Undo removes only what Micferry added. Never delete WSL, Ubuntu or files.
 - Interface: Russian, English, Kazakh. One question per screen, plain words.
   "PulseAudio", "SSH", "port" and "agent" only under "Details".
+- Logo, colours, tray states and tone: `docs/brand/BRAND.md`.
 - `/voice` does not support Kazakh, needs a Claude.ai account, and its
   language is also the language of answers. Say so.

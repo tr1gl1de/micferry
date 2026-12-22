@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img src="docs/brand/logo.svg" alt="Micferry" width="340">
+  </picture>
+</p>
+
 # Micferry
 
 **Ваш микрофон для Claude Code, который работает в WSL или на удалённом сервере.**

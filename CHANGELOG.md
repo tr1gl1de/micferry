@@ -13,3 +13,4 @@ versions follow [SemVer](https://semver.org).
 - The microphone is on only while somebody records; `--always-on` changes that.
 - Reconnection after network failures and sleep.
 - `--list-mics`, `--mic`, `--test-mic`, `--tone` and `--remove`.
+- Logo, icons and [brand guide](docs/brand/BRAND.md).

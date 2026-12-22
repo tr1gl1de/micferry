@@ -1,9 +1,12 @@
-//! The first login and the installation, with the real OpenSSH in inetd mode:
-//! no port is opened, and HOME of the "server" is a temporary directory.
+//! The first login and the installation, with the real OpenSSH. The test
+//! accepts connections on the loopback address and gives them to sshd in
+//! inetd mode; HOME of the "server" is a temporary directory.
 #![cfg(unix)]
 
 use std::fs;
 use std::io::Write;
+use std::net::TcpListener;
+use std::os::fd::OwnedFd;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
@@ -26,14 +29,10 @@ impl Server {
             eprintln!("SKIPPED: sshd is not installed");
             return None;
         }
-        // On macOS sshd cannot open a session without root. Only CI may use
-        // sudo without asking.
-        let sudo = if cfg!(target_os = "macos") {
-            "sudo -n "
-        } else {
-            ""
-        };
-        if !sudo.is_empty() && !required {
+        // On macOS sshd opens an audit session, which needs root and a client
+        // with a network address. Only CI may use sudo without asking.
+        let sudo = cfg!(target_os = "macos");
+        if sudo && !required {
             eprintln!("SKIPPED: sshd needs root on this system");
             return None;
         }
@@ -75,13 +74,29 @@ impl Server {
             ),
         )
         .unwrap();
+        let mut args = vec!["/usr/sbin/sshd".to_owned(), "-i".into()];
+        args.extend(["-E".into(), s.at("sshd.log")]);
+        args.extend(["-f".into(), s.at("sshd_config")]);
+        if sudo {
+            args.splice(0..0, ["sudo".into(), "-n".into()]);
+        }
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().map_while(Result::ok) {
+                let input = OwnedFd::from(stream.try_clone().unwrap());
+                let mut sshd = Command::new(&args[0]);
+                sshd.args(&args[1..]).stdin(input);
+                sshd.stdout(OwnedFd::from(stream)).stderr(Stdio::null());
+                let mut child = sshd.spawn().unwrap();
+                std::thread::spawn(move || child.wait());
+            }
+        });
         fs::write(
             s.at("ssh_config"),
             format!(
-                "Host box\n  ProxyCommand {sudo}/usr/sbin/sshd -i -E \"{}\" -f \"{}\"\n  IdentityFile \"{}\"\n  \
+                "Host box\n  HostName 127.0.0.1\n  Port {port}\n  HostKeyAlias box\n  IdentityFile \"{}\"\n  \
                  IdentitiesOnly yes\n  IdentityAgent none\n  UserKnownHostsFile \"{}\"\n",
-                s.at("sshd.log"),
-                s.at("sshd_config"),
                 s.at("user"),
                 s.at("known_hosts"),
             ),

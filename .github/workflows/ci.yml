@@ -106,18 +106,26 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          # The server is sshd from Git for Windows, only for this check.
+          # The server is sshd from MSYS2, only for this check.
+          cat > server.sh <<'END'
+          set -e
+          pacman -Sy --noconfirm --needed openssh
+          mkdir -p ~/.ssh
+          cat "$1" >> ~/.ssh/authorized_keys
+          ssh-keygen -q -t ed25519 -N "" -f ~/host
+          exec /usr/bin/sshd -D -e -p 2222 -h ~/host -o ListenAddress=127.0.0.1 \
+            -o StrictModes=no -o PidFile=none -o PasswordAuthentication=no
+          END
           windows=/c/Windows/System32/OpenSSH
-          mkdir -p ~/.ssh server
+          mkdir -p ~/.ssh
           "$windows/ssh-keygen.exe" -q -t ed25519 -N "right one" -f "$USERPROFILE\\.ssh\\user"
-          cat ~/.ssh/user.pub >> ~/.ssh/authorized_keys
-          /usr/bin/ssh-keygen -q -t ed25519 -N "" -f server/host
-          printf '%s\n' "Port 2222" "ListenAddress 127.0.0.1" "HostKey $PWD/server/host" \
-            "StrictModes no" "PidFile none" "PasswordAuthentication no" > server/config
-          /usr/bin/sshd -D -e -f "$PWD/server/config" 2> server/log &
-          trap 'cat server/log; kill %1' EXIT
           printf 'Host box\n  HostName 127.0.0.1\n  Port 2222\n  IdentityFile ~/.ssh/user\n  IdentitiesOnly yes\n' > ~/.ssh/config
-          sleep 2
+          /c/msys64/usr/bin/bash.exe -l "$PWD/server.sh" "$HOME/.ssh/user.pub" > server.log 2>&1 &
+          trap 'cat server.log; kill %1' EXIT
+          for _ in $(seq 60); do
+            if (exec 3<> /dev/tcp/127.0.0.1/2222) 2> /dev/null; then break; fi
+            sleep 1
+          done
           export PATH="$windows:$PATH"
           box() { target/release/micferry.exe --host box --key "$RUNNER_TEMP\\own key" "$@" 2>&1; }
 
@@ -125,7 +133,6 @@ jobs:
           grep "fingerprint SHA256:" login.txt
           grep "Wrong, once more" login.txt
           grep "Logged in" login.txt
-          grep micferry ~/.ssh/authorized_keys
           # Without the user's key only Micferry's own one can work.
           rm ~/.ssh/user
           box --remove

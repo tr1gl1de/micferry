@@ -2,7 +2,7 @@
 
 use clap::Parser;
 use micferry_core::audio::{AudioSource, MicInfo, Tone};
-use micferry_core::deploy::{Agents, REMOVE_SCRIPT};
+use micferry_core::deploy::{Agents, REMOVE_SCRIPT, install_command};
 use micferry_core::session::{Options, Session, Status, Stopped};
 use micferry_core::transport::{ConnectError, SshTransport, Transport};
 use std::io::{IsTerminal, Write};
@@ -316,22 +316,19 @@ fn explain(host: &str, transport: &dyn Transport, stopped: Stopped) -> Result<()
         Stopped::Replaced => Err(
             "The microphone of another device is in use now, so this one was turned off.".into(),
         ),
-        Stopped::MissingPackages(packages) => Err(format!(
-            "Some packages are missing on the server. Install them with this command:\n\n  {}\n\n\
+        Stopped::MissingPackages(packages) => {
+            let Some(install) = install_command(&packages) else {
+                return Err("The server asked for packages with impossible names.".into());
+            };
+            Err(format!(
+                "Some packages are missing on the server. Install them with this command:\n\n  {}\n\n\
              Then start Micferry again.",
-            transport.interactive(&install_command(&packages))
-        )),
+                transport.interactive(&install)
+            ))
+        }
         Stopped::Connect(why) => Err(advice(host, &why)),
         Stopped::Agent(why) => Err(format!("The Linux part cannot work: {why}")),
     }
-}
-
-/// `--no-remove`: on a Linux desktop PulseAudio could push out PipeWire.
-fn install_command(packages: &[String]) -> String {
-    format!(
-        "sudo apt-get update && sudo apt-get install --no-remove {}",
-        packages.join(" ")
-    )
 }
 
 #[cfg(test)]

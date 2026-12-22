@@ -10,11 +10,14 @@
     "format": "prettier --write .",
     "lint": "prettier --check . && svelte-check --fail-on-warnings",
     "test": "vitest run",
-    "test:layout": "vite build && node tests/layout.mjs"
+    "test:layout": "vite build && vite build --mode mockup && node tests/layout.mjs",
+    "build:mockup": "vite build --mode mockup",
+    "tauri": "tauri"
   },
   "devDependencies": {
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@tsconfig/svelte": "^5.0.9",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
@@ -25,5 +28,8 @@
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
   }
 }

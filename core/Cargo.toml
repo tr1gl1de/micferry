@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 sha2 = "0.11"
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 cpal = "0.18"

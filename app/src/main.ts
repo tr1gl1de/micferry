@@ -1,5 +1,5 @@
 import { mount } from 'svelte';
 import './app.css';
-import Mockup from './Mockup.svelte';
+import App from './App.svelte';
 
-mount(Mockup, { target: document.getElementById('app')! });
+mount(App, { target: document.getElementById('app')! });

@@ -38,6 +38,11 @@ impl Agents {
         Ok(Self::new(binaries))
     }
 
+    #[cfg(test)]
+    pub(crate) fn fake() -> Self {
+        Self::new(vec![("x86_64", Vec::new()), ("aarch64", Vec::new())])
+    }
+
     fn new(binaries: Vec<(&'static str, Vec<u8>)>) -> Self {
         let mut hash = Sha256::new();
         for (arch, bytes) in &binaries {
@@ -87,9 +92,39 @@ impl Agents {
 pub const REMOVE_SCRIPT: &str = "a=\"$HOME/.local/share/micferry/bin/micferry-agent\"; \
      if [ -x \"$a\" ]; then \"$a\" remove; else echo \"Micferry is not installed here\"; fi";
 
+/// What the user runs on the server to install missing packages. The names
+/// come from the server and end up in a local terminal, so anything that is
+/// not a plain package name is refused.
+///
+/// `--no-remove`: on a Linux desktop PulseAudio could push out PipeWire.
+pub fn install_command(packages: &[String]) -> Option<String> {
+    let plain = |p: &String| {
+        p.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    };
+    (!packages.is_empty() && packages.iter().all(plain)).then(|| {
+        format!(
+            "sudo apt-get update && sudo apt-get install --no-remove {}",
+            packages.join(" ")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_plain_package_names_reach_a_terminal() {
+        let list = |p: &[&str]| p.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let good = install_command(&list(&["pulseaudio", "libasound2-plugins"])).unwrap();
+        assert!(good.ends_with("--no-remove pulseaudio libasound2-plugins"));
+        for bad in ["", "a;b", "$(x)", "-y", "a b", "\"x"] {
+            assert_eq!(install_command(&list(&[bad])), None, "{bad}");
+        }
+        assert_eq!(install_command(&[]), None);
+    }
 
     #[test]
     fn build_id_depends_on_content_and_arch_is_found() {

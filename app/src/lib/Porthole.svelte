@@ -3,28 +3,33 @@
   import { say, ui, type Lang } from './i18n';
   import type { MicState } from './screens';
 
-  let {
-    state: mode,
-    lang,
-    live = true,
-    quiet = false,
-  }: { state: MicState; lang: Lang; live?: boolean; quiet?: boolean } = $props();
+  interface Props {
+    state: MicState;
+    lang: Lang;
+    live?: boolean;
+    /** Without the text below. */
+    quiet?: boolean;
+    /** Real loudness from 0 to 1. Without it the mock-up pretends. */
+    loudness?: number;
+  }
+  let { state: mode, lang, live = true, quiet = false, loudness }: Props = $props();
 
   // How high the voice lifts the water: 0 is calm, 1 is loud.
-  let level = $state(0);
+  let pretended = $state(0);
+  const level = $derived(loudness ?? pretended);
   const heard = $derived(mode === 'ready' || mode === 'recording');
   const shown = $derived(heard ? (live ? level : 0.55) : 0);
 
   // Pretends to be a person who says a few words and pauses.
   onMount(() => {
-    if (!live) return;
+    if (!live || loudness !== undefined) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     let time = 0;
     const timer = setInterval(() => {
       time += 0.1;
       const phrase = Math.max(0, Math.sin(time * 1.1) + 0.35);
       const voice = Math.min(1, phrase * (0.55 + 0.45 * Math.abs(Math.sin(time * 5.3))));
-      level = calm.matches ? Math.round(voice * 2) / 2 : voice;
+      pretended = calm.matches ? Math.round(voice * 2) / 2 : voice;
     }, 100);
     return () => clearInterval(timer);
   });

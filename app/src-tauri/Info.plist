@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Micferry passes your voice to Claude Code while it is listening. / Micferry передаёт ваш голос в Claude Code, пока он слушает.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Micferry connects to your computer with Claude Code. / Micferry подключается к вашему компьютеру с Claude Code.</string>
+</dict>
+</plist>
